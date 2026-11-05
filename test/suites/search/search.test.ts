@@ -9,7 +9,11 @@ import type {
   ISearchIndex,
   Scope,
 } from '../../../lib/couchbase'
-import { IndexNotFoundError, InvalidArgumentError } from '../../../lib/errors'
+import {
+  FeatureNotAvailableError,
+  IndexNotFoundError,
+  InvalidArgumentError,
+} from '../../../lib/errors'
 import { MatchAllSearchQuery, SearchQuery } from '../../../lib/searchquery'
 import { HighlightStyle, SearchRequest } from '../../../lib/searchtypes'
 import type { SearchQueryOptions, SearchResult } from '../../../lib/searchtypes'
@@ -27,6 +31,10 @@ import { TestEnv } from '../../infra/env'
 import { CollectionLease } from '../../infra/leases/collection-lease'
 import { SearchIndexLease } from '../../infra/leases/index-lease'
 import type { SearchIndexManagerLike } from '../../infra/leases/index-lease'
+import {
+  SearchOption,
+  SearchOptionLease,
+} from '../../infra/leases/search-option-lease'
 import {
   CollectionStrategy,
   ResolvedRequirements,
@@ -382,6 +390,66 @@ async function runUnmappedHttp400(
   expectErrorContext(err, { http_response_code: 400 }, c)
 }
 
+async function runCustomScriptQueries(
+  env: TestEnv,
+  target: SearchTarget,
+  lease: CollectionLease,
+  docs: DocBatch,
+  suite: string,
+  signal: AbortSignal
+): Promise<void> {
+  const name = indexNameFor(env, suite, 's_')
+  const match = SearchQuery.term(docs.uid).field('testUid')
+  const ctx = (extra: string) => env.ctx(searchCtx(lease, 'search', extra))
+
+  // Polled: the setting can take a moment to apply.
+  const scored = await searchUntilRows(
+    `the search service to score ${docs.size} row(s) with a function`,
+    () =>
+      target.query(
+        name,
+        SearchQuery.customScore(
+          match,
+          'function score(doc, params) { return params.score; }'
+        ).parameters({ score: 2.5 }),
+        {}
+      ),
+    (rows) => rows === docs.size,
+    SEARCH_DEADLINE_MS,
+    signal
+  )
+  for (const row of rowsOf(scored)) {
+    expect(row.score, withCtx('score', ctx('custom score'))).toBe(2.5)
+  }
+
+  // A text field reaches the function as its terms: 'x1,y0' as ['x1', 'y0'].
+  const filter = SearchQuery.customFilter(
+    match,
+    'function keep(doc, params) { return doc.fields.name.indexOf(params.x) >= 0; }'
+  )
+    .fields('name')
+    .parameters({ x: 'x1' })
+  const filtered = await target.query(name, SearchQuery.conjuncts(filter), {})
+  expect(
+    rowsOf(filtered)
+      .map((row) => row.id)
+      .sort(),
+    withCtx('ids', ctx('custom filter in conjuncts'))
+  ).toEqual([docs.ids[1], docs.ids[4], docs.ids[7]].sort())
+
+  await expectThrows(
+    () =>
+      target.query(
+        name,
+        SearchQuery.customFilter(match, 'function keep(doc, params) {'),
+        {}
+      ),
+    InvalidArgumentError,
+    undefined,
+    ctx('syntax error')
+  )
+}
+
 async function runDropIndex(
   env: TestEnv,
   target: SearchTarget,
@@ -433,7 +501,7 @@ for (const { name, features, target } of TARGETS) {
   defineSuite(
     name,
     { features, collection: CollectionStrategy.DefaultCollection, docs: {} },
-    ({ test }) => {
+    ({ test, lacking }) => {
       test('should successfully create an index', async ({
         collectionLease,
         docs,
@@ -505,6 +573,30 @@ for (const { name, features, target } of TARGETS) {
         }
         await runUnmappedHttp400(env, target(env), collectionLease, name)
       })
+
+      test.skipIf(lacking(ServerFeature.SearchCustomScriptQueries))(
+        'should run custom score and filter queries',
+        { timeout: SEE_TEST_DATA_TIMEOUT_MS },
+        async ({ collectionLease, docs, env, signal }) => {
+          const option = await SearchOptionLease.acquire(
+            env,
+            SearchOption.CustomScriptQueriesEnabled,
+            'true'
+          )
+          try {
+            await runCustomScriptQueries(
+              env,
+              target(env),
+              collectionLease,
+              docs,
+              name,
+              signal
+            )
+          } finally {
+            await option.release()
+          }
+        }
+      )
 
       test('should successfully drop an index', async ({ env }) => {
         await runDropIndex(env, target(env), name)
@@ -781,6 +873,97 @@ defineSuite(
       await cluster
         .searchIndexes()
         .dropIndex(indexNameFor(env, '#vectorsearch', 'vs_'))
+    })
+  }
+)
+
+defineSuite(
+  '#searchcustomscript',
+  { features: [ServerFeature.Search] },
+  ({ test, having, lacking }) => {
+    const index = 'custom_script_no_such_index'
+    const all = SearchQuery.matchAll()
+    const filter = SearchQuery.customFilter(all, 'f')
+    const custom = {
+      'custom score': SearchQuery.customScore(all, 's'),
+      'custom filter': filter,
+    }
+    const nest: Record<string, (q: SearchQuery) => SearchQuery> = {
+      '': (q) => q,
+      ' in conjuncts': (q) => SearchQuery.conjuncts(all, q),
+      ' in disjuncts': (q) => SearchQuery.disjuncts(all, q),
+      ' in must': (q) => SearchQuery.boolean().must(SearchQuery.conjuncts(q)),
+      ' in should': (q) =>
+        SearchQuery.boolean().should(SearchQuery.disjuncts(q)),
+      ' in mustNot': (q) =>
+        SearchQuery.boolean().mustNot(SearchQuery.disjuncts(q)),
+    }
+    const cases: [string, SearchQuery | VectorSearch][] = [
+      ...Object.entries(custom).flatMap(([name, q]) =>
+        Object.entries(nest).map(([where, f]): [string, SearchQuery] => [
+          name + where,
+          f(q),
+        ])
+      ),
+      [
+        'custom filter as a vector prefilter',
+        VectorSearch.fromVectorQuery(
+          new VectorQuery('vec', [0.1]).prefilter(filter)
+        ),
+      ],
+    ]
+    const apis: Record<
+      string,
+      (c: Cluster, s: Scope, r: SearchRequest) => Promise<SearchResult>
+    > = {
+      'cluster.searchQuery': (c, _, r) =>
+        c.searchQuery(index, r.searchQuery as SearchQuery),
+      'cluster.search': (c, _, r) => c.search(index, r),
+      'scope.search': (_, s, r) => s.search(index, r),
+    }
+
+    for (const [what, query] of cases) {
+      const vector = query instanceof VectorSearch
+      const request = SearchRequest.create(query)
+      for (const [api, search] of Object.entries(apis)) {
+        if (vector && api === 'cluster.searchQuery') {
+          continue
+        }
+        const needs: ServerFeature[] = []
+        if (vector) {
+          needs.push(ServerFeature.VectorSearch)
+        }
+        if (api === 'scope.search') {
+          needs.push(ServerFeature.ScopeSearch)
+        }
+        test.skipIf(
+          having(ServerFeature.SearchCustomScriptQueries) || lacking(...needs)
+        )(
+          `should refuse a ${what} through ${api}`,
+          async ({ cluster, env }) => {
+            await expectThrows(
+              () => search(cluster, env.defaultScope, request),
+              FeatureNotAvailableError,
+              undefined,
+              env.ctx({ op: api, extra: what })
+            )
+          }
+        )
+      }
+    }
+
+    test('should send a query that only names a custom query key', async ({
+      cluster,
+      env,
+    }) => {
+      // Text naming the keys must reach the server, which fails the missing index.
+      const query = SearchQuery.match('custom_score custom_filter')
+      await expectThrows(
+        () => cluster.searchQuery(index, query),
+        IndexNotFoundError,
+        undefined,
+        env.ctx({ op: 'cluster.searchQuery', extra: 'a key as text' })
+      )
     })
   }
 )

@@ -1,3 +1,4 @@
+import { Struct } from "google-protobuf/google/protobuf/struct_pb";
 import { Timestamp } from "google-protobuf/google/protobuf/timestamp_pb";
 
 import {
@@ -26,6 +27,8 @@ import {
   PhraseQuery as PhraseQueryPb,
   MatchAllQuery as MatchAllQueryPb,
   MatchNoneQuery as MatchNoneQueryPb,
+  CustomScoreQuery as CustomScoreQueryPb,
+  CustomFilterQuery as CustomFilterQueryPb,
   Location as LocationPb,
   // [if:4.2.10]
   SearchWrapper as SearchWrapperPb,
@@ -81,6 +84,8 @@ import {
   PhraseSearchQuery,
   MatchAllSearchQuery,
   MatchNoneSearchQuery,
+  CustomScoreSearchQuery,
+  CustomFilterSearchQuery,
   SearchRow,
   SearchMetaData,
   // [if:4.2.10]
@@ -470,6 +475,25 @@ class SdkSearchQueryBuilder {
     return SearchQuery.matchNone();
   }
 
+  static buildCustomScriptQuery<T extends CustomScoreSearchQuery | CustomFilterSearchQuery>(
+    searchQueryPb: CustomScoreQueryPb | CustomFilterQueryPb,
+    create: (query: SearchQuery, source: string) => T,
+  ): T {
+    const searchQuery = create(
+      SdkSearchQueryBuilder.buildSearchQuery(
+        searchQueryPb.getQuery() as SearchQueryPb,
+      ),
+      searchQueryPb.getSource(),
+    );
+    searchQuery.fields(...searchQueryPb.getFieldsList());
+    if (searchQueryPb.hasParameters()) {
+      searchQuery.parameters(
+        (searchQueryPb.getParameters() as Struct).toJavaScript(),
+      );
+    }
+    return searchQuery;
+  }
+
   static buildSearchQuery(searchQueryPb: SearchQueryPb): SearchQuery {
     if (searchQueryPb.hasMatch()) {
       return SdkSearchQueryBuilder.buildMatchQuery(
@@ -554,6 +578,16 @@ class SdkSearchQueryBuilder {
     } else if (searchQueryPb.hasMatchNone()) {
       return SdkSearchQueryBuilder.buildMatchNoneQuery(
         searchQueryPb.getMatchNone() as MatchNoneQueryPb,
+      );
+    } else if (searchQueryPb.hasCustomScore()) {
+      return SdkSearchQueryBuilder.buildCustomScriptQuery(
+        searchQueryPb.getCustomScore() as CustomScoreQueryPb,
+        SearchQuery.customScore,
+      );
+    } else if (searchQueryPb.hasCustomFilter()) {
+      return SdkSearchQueryBuilder.buildCustomScriptQuery(
+        searchQueryPb.getCustomFilter() as CustomFilterQueryPb,
+        SearchQuery.customFilter,
       );
     } else {
       throw new Error("Invalid search query type.");

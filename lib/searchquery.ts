@@ -1,4 +1,6 @@
 /* eslint jsdoc/require-jsdoc: off */
+import { isDeepStrictEqual } from 'util'
+import { InvalidArgumentError } from './errors'
 
 /**
  * Specifies how the individual match terms should be logically concatenated.
@@ -52,6 +54,70 @@ function _unpackListArgs<T>(args: T[] | T[][]): T[] {
     return args[0] as any as T[]
   }
   return args as any as T[]
+}
+
+/**
+ * Builds the body of a custom score or custom filter query.
+ *
+ * @internal
+ */
+function _customScriptQuery(query: SearchQuery, source: string): any {
+  if (!(query instanceof SearchQuery)) {
+    throw new InvalidArgumentError(
+      new Error('Provided value for query must be a SearchQuery.')
+    )
+  }
+  if (typeof source !== 'string' || source.length === 0) {
+    throw new InvalidArgumentError(
+      new Error('Provided value for source must be a non-empty string.')
+    )
+  }
+  return { query: query, source: source }
+}
+
+/**
+ * Whether `value` is an object literal that comes back from JSON unchanged at
+ * every level, prototypes included, so nothing in it is dropped or changed on
+ * the way to the server.
+ *
+ * @throws {InvalidArgumentError} With JSON.stringify's TypeError as the cause,
+ * for a circular reference or a BigInt.
+ * @internal
+ */
+function _isJsonObject(value: object): boolean {
+  if (Object.prototype.toString.call(value) !== '[object Object]') {
+    return false
+  }
+  try {
+    return isDeepStrictEqual(JSON.parse(JSON.stringify(value)), value)
+  } catch (err) {
+    throw new InvalidArgumentError(err as Error)
+  }
+}
+
+/**
+ * Sets an optional key of a custom script query body, leaving it out when
+ * empty.
+ *
+ * @internal
+ */
+function _setCustomScriptOption(
+  body: any,
+  key: 'fields' | 'params',
+  value: object
+): void {
+  if (key === 'params' && !_isJsonObject(value)) {
+    throw new InvalidArgumentError(
+      new Error(
+        'Provided value for parameters must be a plain object of JSON values.'
+      )
+    )
+  }
+  if (Object.keys(value).length > 0) {
+    body[key] = value
+  } else {
+    delete body[key]
+  }
 }
 
 /**
@@ -235,6 +301,34 @@ export class SearchQuery {
 
   static geoPolygon(points: GeoPoint[]): GeoPolygonSearchQuery {
     return new GeoPolygonSearchQuery(points)
+  }
+
+  /**
+   * Creates a CustomScoreSearchQuery.
+   *
+   * @param query The query whose results the function scores.
+   * @param source The source of a named JavaScript function, such as
+   * `function score(doc, params) { return doc.score * params.boost; }`.
+   */
+  static customScore(
+    query: SearchQuery,
+    source: string
+  ): CustomScoreSearchQuery {
+    return new CustomScoreSearchQuery(query, source)
+  }
+
+  /**
+   * Creates a CustomFilterSearchQuery.
+   *
+   * @param query The query whose results the function filters.
+   * @param source The source of a named JavaScript function, such as
+   * `function keep(doc, params) { return doc.fields.price <= params.max; }`.
+   */
+  static customFilter(
+    query: SearchQuery,
+    source: string
+  ): CustomFilterSearchQuery {
+    return new CustomFilterSearchQuery(query, source)
   }
 }
 
@@ -974,6 +1068,95 @@ export class GeoPolygonSearchQuery extends SearchQuery {
 
   boost(boost: number): GeoPolygonSearchQuery {
     this._data.boost = boost
+    return this
+  }
+}
+
+/**
+ * Represents a custom score search query, which scores the results of a query
+ * with a JavaScript function `(doc, params)` returning a number. `doc.score`
+ * is the score the wrapped query gave.
+ *
+ * Available from Couchbase Server 8.5 Enterprise Edition, with custom script
+ * queries enabled on the search service. The SDK checks for the custom script
+ * queries cluster capability, and fails the search with a
+ * FeatureNotAvailableError if the cluster does not advertise it. If they are
+ * not enabled, the search fails with an InvalidArgumentError.
+ *
+ * @category Full Text Search
+ */
+export class CustomScoreSearchQuery extends SearchQuery {
+  /** @internal */
+  declare readonly _customScriptKind: 'custom_score'
+
+  /**
+   * @internal
+   */
+  constructor(query: SearchQuery, source: string) {
+    super({ custom_score: _customScriptQuery(query, source) })
+  }
+
+  /**
+   * Sets the document fields the function reads as `doc.fields`. `'*'` makes
+   * every field available.
+   */
+  fields(...fields: string[]): CustomScoreSearchQuery {
+    _setCustomScriptOption(this._data.custom_score, 'fields', fields)
+    return this
+  }
+
+  /**
+   * Sets the values the function reads as `params`.
+   *
+   * @throws {InvalidArgumentError} If `parameters` is not a plain object of
+   * JSON values.
+   */
+  parameters(parameters: { [key: string]: any }): CustomScoreSearchQuery {
+    _setCustomScriptOption(this._data.custom_score, 'params', parameters)
+    return this
+  }
+}
+
+/**
+ * Represents a custom filter search query, which keeps the results of a query
+ * that a JavaScript function `(doc, params)` returns true for.
+ *
+ * Available from Couchbase Server 8.5 Enterprise Edition, with custom script
+ * queries enabled on the search service. The SDK checks for the custom script
+ * queries cluster capability, and fails the search with a
+ * FeatureNotAvailableError if the cluster does not advertise it. If they are
+ * not enabled, the search fails with an InvalidArgumentError.
+ *
+ * @category Full Text Search
+ */
+export class CustomFilterSearchQuery extends SearchQuery {
+  /** @internal */
+  declare readonly _customScriptKind: 'custom_filter'
+
+  /**
+   * @internal
+   */
+  constructor(query: SearchQuery, source: string) {
+    super({ custom_filter: _customScriptQuery(query, source) })
+  }
+
+  /**
+   * Sets the document fields the function reads as `doc.fields`. `'*'` makes
+   * every field available.
+   */
+  fields(...fields: string[]): CustomFilterSearchQuery {
+    _setCustomScriptOption(this._data.custom_filter, 'fields', fields)
+    return this
+  }
+
+  /**
+   * Sets the values the function reads as `params`.
+   *
+   * @throws {InvalidArgumentError} If `parameters` is not a plain object of
+   * JSON values.
+   */
+  parameters(parameters: { [key: string]: any }): CustomFilterSearchQuery {
+    _setCustomScriptOption(this._data.custom_filter, 'params', parameters)
     return this
   }
 }

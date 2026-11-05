@@ -285,6 +285,7 @@ class Performer {
     sdkCaps.push(SdkCapsPb.SDK_HTTP_400_INVALID_ARGUMENT);
     sdkCaps.push(SdkCapsPb.PROTOSTELLAR);
     sdkCaps.push(SdkCapsPb.SDK_COUCHBASE2_OBSERVABILITY);
+    sdkCaps.push(SdkCapsPb.SDK_SEARCH_CUSTOM_SCRIPT_QUERIES);
     returnResult.setSdkImplementationCapsList(sdkCaps);
     const performerCaps = [
       PerformerCapsPb.KV_SUPPORT_1,

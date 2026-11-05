@@ -170,6 +170,11 @@ export function summarizeNodes(
   }
 }
 
+/** Whether any node's version names Community Edition. */
+export function runsCommunityEdition(nodeVersions: readonly string[]): boolean {
+  return nodeVersions.some((version) => version.endsWith('-community'))
+}
+
 export interface CapabilitiesInput {
   readonly backend: MockBackendKind
   readonly overrides: Readonly<Partial<Record<ServerFeature, boolean>>>
@@ -216,6 +221,7 @@ export async function probeCapabilities(
     overrides: input.overrides,
     services: probed.services,
     mixedVersions: distinct.size > 1 ? probed.nodeVersions : undefined,
+    community: runsCommunityEdition(probed.nodeVersions),
     probedVersion: probed.version,
   }
 }
@@ -248,6 +254,7 @@ export function describeCapabilities(caps: ClusterCapabilities): string {
   }
   const target =
     caps.backend === 'none' ? 'real server' : `${caps.backend} backend`
+  const edition = caps.community ? ' (Community Edition)' : ''
   const services = caps.services?.length
     ? `, services: ${[...caps.services].sort().join(',')}`
     : ''
@@ -261,7 +268,7 @@ export function describeCapabilities(caps: ClusterCapabilities): string {
     compareVersions(caps.probedVersion, caps.version) !== 0
       ? `, cluster reports ${formatVersion(caps.probedVersion)}`
       : ''
-  return `${formatVersion(caps.version)} ${target}${services}${mixed}${probed}`
+  return `${formatVersion(caps.version)} ${target}${edition}${services}${mixed}${probed}`
 }
 
 /**

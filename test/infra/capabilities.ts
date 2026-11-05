@@ -128,6 +128,8 @@ export enum ServerFeature {
   MutationMacros = 'mutation_macros',
   /** `ping`, `diagnostics`, and the per-service readiness built on them. */
   Diagnostics = 'diagnostics',
+  /** Custom score and filter search queries. Enterprise Edition only. */
+  SearchCustomScriptQueries = 'search_custom_script_queries',
 }
 
 export const ALL_FEATURES: readonly ServerFeature[] = Object.freeze(
@@ -183,6 +185,7 @@ export const FEATURE_MIN_VERSION: Readonly<
   [ServerFeature.ClientDurability]: V(0, 0, 0),
   [ServerFeature.MutationMacros]: V(0, 0, 0),
   [ServerFeature.Diagnostics]: V(0, 0, 0),
+  [ServerFeature.SearchCustomScriptQueries]: V(8, 5, 0),
 })
 
 /**
@@ -302,6 +305,9 @@ export const PROTOCOL_GAPS: Readonly<
     [ServerFeature.AnalyticsPendingMutations]: Object.freeze({
       note: 'the protos carry analytics but the gateway does not serve it, so the SDK refuses it',
     }),
+    [ServerFeature.SearchCustomScriptQueries]: Object.freeze({
+      note: 'the SDK refuses custom score and filter queries over couchbase2',
+    }),
   }),
 })
 
@@ -330,6 +336,11 @@ export type ServiceName =
   | 'search'
   | 'eventing'
 
+/** Features Community Edition lacks at any version. */
+export const ENTERPRISE_ONLY: readonly ServerFeature[] = Object.freeze([
+  ServerFeature.SearchCustomScriptQueries,
+])
+
 /**
  * Independent of version: a cluster with no search node cannot serve search,
  * and without this gate its suite would fail at the first index creation as if
@@ -344,6 +355,7 @@ export const FEATURE_SERVICES: Readonly<
   [ServerFeature.VectorSearch]: 'search',
   [ServerFeature.ScopeSearch]: 'search',
   [ServerFeature.ScopeSearchIndexManagement]: 'search',
+  [ServerFeature.SearchCustomScriptQueries]: 'search',
   [ServerFeature.Analytics]: 'analytics',
   [ServerFeature.AnalyticsPendingMutations]: 'analytics',
   [ServerFeature.Eventing]: 'eventing',
@@ -401,6 +413,11 @@ export interface ClassicCapabilities extends CapabilitiesCommon {
   /** Node versions as reported, when they were not all identical. */
   readonly mixedVersions?: readonly string[]
   /**
+   * Whether a node runs Community Edition, as its version says. `undefined`
+   * means not asked (a mock is never probed) and gates nothing.
+   */
+  readonly community?: boolean
+  /**
    * What the cluster reported, when `CNCVER` replaced it, so the run header can
    * show both and a deliberate override is distinguishable from a stale one.
    */
@@ -436,6 +453,7 @@ export type FeatureVerdict =
   | { readonly kind: 'forced-off' }
   | { readonly kind: 'backend-missing' }
   | { readonly kind: 'version-too-low'; readonly min: ServerVersion }
+  | { readonly kind: 'community-edition' }
   | { readonly kind: 'service-absent'; readonly service: ServiceName }
   | { readonly kind: 'protocol-gap'; readonly gap: ProtocolGap }
 
@@ -464,6 +482,9 @@ export function classifyFeature(
   const min = FEATURE_MIN_VERSION[feature]
   if (!versionAtLeast(caps.version, min)) {
     return { kind: 'version-too-low', min }
+  }
+  if (caps.community && ENTERPRISE_ONLY.includes(feature)) {
+    return { kind: 'community-edition' }
   }
   const service = FEATURE_SERVICES[feature]
   if (
@@ -527,6 +548,11 @@ export function explain(
         `Feature '${feature}' requires Couchbase Server >= ` +
         `${formatVersion(verdict.min)}; detected ` +
         `${formatVersion(caps.version)} (${describeTarget(caps)}).`
+      )
+    case 'community-edition':
+      return (
+        `Feature '${feature}' is Enterprise Edition only; this cluster runs ` +
+        'Community Edition.'
       )
     case 'service-absent':
       return (
@@ -634,6 +660,7 @@ const GATE_FOR_VERDICT: Readonly<
   'forced-off': 'feature-missing',
   'backend-missing': 'feature-missing',
   'version-too-low': 'feature-missing',
+  'community-edition': 'feature-missing',
   'service-absent': 'service-absent',
   'protocol-gap': 'protocol-gap',
 })
@@ -685,6 +712,8 @@ function verdictFields(
         observed: formatVersion(caps.version),
         server: caps.backend === 'none' ? 'real' : caps.backend,
       }
+    case 'community-edition':
+      return { feature, edition: 'community' }
     case 'service-absent':
       return {
         feature,

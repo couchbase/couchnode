@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { ProbeError, resolveVersion, summarizeNodes } from '../infra/probe'
+import {
+  ProbeError,
+  resolveVersion,
+  runsCommunityEdition,
+  summarizeNodes,
+} from '../infra/probe'
 
 describe('reading the version from the node list', () => {
   it('takes the version a single node reports', () => {
@@ -58,5 +63,15 @@ describe('applying a CNCVER override to the probed version', () => {
     const newer = { major: 7, minor: 6, patch: 10 }
     expect(() => resolveVersion(probed, newer)).toThrow(ProbeError)
     expect(() => resolveVersion(probed, newer)).toThrow(/7\.6\.10.*7\.1\.6/)
+  })
+})
+
+describe('reading the edition from the node versions', () => {
+  it('reads Community Edition when any node names it', () => {
+    expect(runsCommunityEdition(['8.5.0-1421-enterprise'])).toBe(false)
+    expect(runsCommunityEdition(['8.5.0-1421-community'])).toBe(true)
+    expect(
+      runsCommunityEdition(['8.5.0-1421-enterprise', '8.5.0-1421-community'])
+    ).toBe(true)
   })
 })

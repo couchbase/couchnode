@@ -215,6 +215,21 @@ describe('service gating', () => {
     expect(gateSkips({ kind: 'service-absent', reason: '' })).toBe(true)
   })
 
+  it('refuses an Enterprise-only feature on Community Edition', () => {
+    const v85 = { major: 8, minor: 5, patch: 0 }
+    const feature = ServerFeature.SearchCustomScriptQueries
+    const services = ['search']
+    expect(supports(caps({ version: v85, services }), feature)).toBe(true)
+    const ce = caps({ version: v85, services, community: true })
+    expect(supports(ce, feature)).toBe(false)
+    expect(supports(ce, ServerFeature.Search)).toBe(true)
+    expect(explain(ce, feature)).toBe(
+      "Feature 'search_custom_script_queries' is Enterprise Edition only; " +
+        'this cluster runs Community Edition.'
+    )
+    expect(gateFeatures(ce, [feature]).kind).toBe('feature-missing')
+  })
+
   it('answers with the version when the cluster fails both checks', () => {
     // The version is checked first, as the more actionable answer.
     const c = caps({
