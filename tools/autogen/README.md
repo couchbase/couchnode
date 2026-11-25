@@ -56,6 +56,9 @@ Adding a binding should mean editing this file, not the generator.
 - `parser.templated_requests` — class templates instantiated once per template argument.
 - `observability.span_only_responses` — responses that gain `cpp_core_span` even though no
   matching request declares `parent_span`.
+- `renderer.operation_namespaces` — namespaces whose `_request` structs are operations (a
+  connection method calling `cluster.execute()`, `parent_span` set from the wrapper span).
+  Default `couchbase::core::operations::`.  A `_request` struct elsewhere is plain data.
 - `renderer.custom_defined_types` — types whose marshalling is hand-written; parsed, but not
   generated for.
 - `renderer.ignored_fields` / `renderer.structs_with_allowed_private_fields` — fields never
@@ -99,6 +102,9 @@ instead of silently dropping out of the dispatch chain.  Tags are configured rat
 derived from the C++ name because hand-written `lib/` code matches on them: renaming a core
 struct must not quietly rewrite the JS contract.  `std::monostate` takes no tag — it is what an
 absent value marshals to, and its branch is simply never emitted.
+
+A field declared `std::optional<std::variant<...>>` is registered the same way.  Both members of
+the pair are then optional in TypeScript, and an absent value is one with no `<field>_name`.
 
 An unregistered variant falls back to the generic converter in `src/jstocbpp_cpptypes.hpp`,
 which can marshal *to* JS but throws on the way back, since it has nothing to dispatch on.

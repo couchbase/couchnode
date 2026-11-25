@@ -31,6 +31,7 @@ export type OpType =
   | KeyValueOp
   | DatastructureOp
   | StreamingOp
+  | ConversationalQueryOp
   | AnalyticsMgmtOp
   | BucketMgmtOp
   | CollectionMgmtOp
@@ -45,6 +46,7 @@ export type OpType =
  */
 export type HttpOpType =
   | StreamingOp
+  | ConversationalQueryOp
   | AnalyticsMgmtOp
   | BucketMgmtOp
   | CollectionMgmtOp
@@ -124,6 +126,18 @@ export enum StreamingOp {
   Query = 'query',
   Search = 'search_query',
   View = 'view_query',
+}
+
+/**
+ * @internal
+ */
+export enum ConversationalQueryOp {
+  Query = 'conversational_query',
+  BeginChat = 'conversational_query_begin_chat',
+  Ask = 'conversational_query_ask',
+  Pause = 'conversational_query_pause',
+  Resume = 'conversational_query_resume',
+  End = 'conversational_query_end',
 }
 
 /**
@@ -331,6 +345,9 @@ const _OP_TYPE_TO_SERVICE = new Map<string, ServiceName>([
   [StreamingOp.Query, ServiceName.Query],
   [StreamingOp.Search, ServiceName.Search],
   [StreamingOp.View, ServiceName.Views],
+  ...Object.values(ConversationalQueryOp).map(
+    (v) => [v, ServiceName.Query] as const
+  ),
   ...Object.values(AnalyticsMgmtOp).map(
     (v) => [v, ServiceName.Analytics] as const
   ),

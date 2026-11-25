@@ -8,6 +8,7 @@ import {
   AnalyticsErrorContext,
   HttpErrorContext,
   GenericErrorContext,
+  ConversationalChatErrorContext,
 } from './errorcontexts'
 
 /**
@@ -34,6 +35,7 @@ export class CouchbaseError extends Error {
     | AnalyticsErrorContext
     | HttpErrorContext
     | GenericErrorContext
+    | ConversationalChatErrorContext
     | undefined
 
   constructor(message: string, cause?: Error, context?: ErrorContext) {
@@ -1102,5 +1104,18 @@ export class TransactionCommitAmbiguousError extends CouchbaseError {
 export class MeterError extends CouchbaseError {
   constructor(cause?: Error) {
     super('An error occurred during a metrics operation', cause)
+  }
+}
+
+/**
+ * Indicates that the chat's owning Query node could not be reached, or no
+ * longer has the chat live. The chat has not necessarily ended; a paused chat
+ * may be recovered with resume.
+ *
+ * @category Error Handling
+ */
+export class ConversationalChatCurrentlyUnavailableError extends CouchbaseError {
+  constructor(cause?: Error, context?: ErrorContext) {
+    super('chat currently unavailable', cause, context)
   }
 }

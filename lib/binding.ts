@@ -102,6 +102,33 @@ export interface CppQueryStreamIterator {
   cancel(): void
 }
 
+export interface CppConversationalStreamRow {
+  row?: string
+  meta?: CppQueryResponseQueryMetaData
+  fields?: CppConversationalQueryResponseFields
+  cpp_core_span?: CppWrapperSdkSpan
+}
+
+export interface CppConversationalStreamIterator {
+  next(
+    callback: (
+      err: CppError | null,
+      result: CppConversationalStreamRow | null
+    ) => void
+  ): void
+  cancel(): void
+}
+
+export interface CppConversationalStreamStart {
+  iterator: CppConversationalStreamIterator
+  fields: CppConversationalQueryResponseFields
+}
+
+export interface CppConversationalLifecycleResponse
+  extends CppConversationalQueryLifecycleResult {
+  cpp_core_span?: CppWrapperSdkSpan
+}
+
 export interface CppEncodedValue {
   data: Buffer
   flags: number
@@ -189,6 +216,7 @@ export enum CppStoreSemantics {}
 export enum CppPersistTo {}
 export enum CppReplicateTo {}
 export enum CppReadPreference {}
+export enum CppConversationalQueryOutput {}
 export enum CppVectorQueryCombination {}
 export enum CppTransactionsFailureType {}
 export enum CppTransactionsExternalException {}
@@ -2499,6 +2527,116 @@ export interface CppRangeScanOrchestratorOptions extends CppObservableRequest {
   // tracer
   // span_tracker
 }
+export interface CppConversationalQueryKeyspace {
+  bucket: string
+  scope: string
+  collection: string
+}
+export interface CppConversationalQueryCapellaCredential {
+  email: string
+  password: string
+  organization_id: string
+}
+export interface CppConversationalQueryCredentialStoreCredential {
+  name: string
+}
+export interface CppConversationalQueryApiKeyCredential {
+  key: string
+}
+export interface CppConversationalQueryModelOptions {
+  provider?: string
+  name?: string
+  endpoint?: string
+  output_token_limit?: number
+  moderation?: boolean
+  raw: { [key: string /*string*/]: CppJsonString }
+}
+export interface CppConversationalQueryModelInputs {
+  model?: CppConversationalQueryModelOptions
+  credential_name?: string
+  credential_value?:
+    | CppConversationalQueryCapellaCredential
+    | CppConversationalQueryCredentialStoreCredential
+    | CppConversationalQueryApiKeyCredential
+}
+export interface CppConversationalQueryQueryControls {
+  scan_consistency?: CppQueryScanConsistency
+  mutation_state: CppMutationToken[]
+  scan_wait?: CppMilliseconds
+  use_replica?: boolean
+  client_context_id?: string
+  metrics: boolean
+  profile?: CppQueryProfile
+  timeout?: CppMilliseconds
+  raw: { [key: string /*string*/]: CppJsonString }
+  // parent_span
+}
+export interface CppConversationalQueryLifecycleControls {
+  timeout?: CppMilliseconds
+  // parent_span
+}
+export interface CppConversationalQueryChatHandle {
+  chat_id: string
+  owner?: string
+}
+export interface CppConversationalQueryOneShotRequest {
+  prompt: string
+  keyspaces: CppConversationalQueryKeyspace[]
+  model: CppConversationalQueryModelInputs
+  hint?: string
+  execute?: boolean
+  output_kind?: CppConversationalQueryOutput
+  use_knowledge?: boolean
+  controls: CppConversationalQueryQueryControls
+}
+export interface CppConversationalQueryBeginChatRequest {
+  keyspaces: CppConversationalQueryKeyspace[]
+  inactivity_timeout?: CppMilliseconds
+  use_knowledge?: boolean
+  controls: CppConversationalQueryLifecycleControls
+}
+export interface CppConversationalQueryAskRequest {
+  handle: CppConversationalQueryChatHandle
+  model: CppConversationalQueryModelInputs
+  prompt: string
+  hint?: string
+  execute?: boolean
+  output_kind?: CppConversationalQueryOutput
+  controls: CppConversationalQueryQueryControls
+}
+export interface CppConversationalQueryPauseRequest {
+  handle: CppConversationalQueryChatHandle
+  model: CppConversationalQueryModelInputs
+  summarize?: boolean
+  controls: CppConversationalQueryLifecycleControls
+}
+export interface CppConversationalQueryResumeRequest {
+  handle: CppConversationalQueryChatHandle
+  controls: CppConversationalQueryLifecycleControls
+}
+export interface CppConversationalQueryEndRequest {
+  handle: CppConversationalQueryChatHandle
+  controls: CppConversationalQueryLifecycleControls
+}
+export interface CppConversationalQueryTokenUsage {
+  prompt_tokens?: number
+  completion_tokens?: number
+  total_tokens?: number
+}
+export interface CppConversationalQueryResponseFields {
+  generated_statement?: string
+  request_tokens?: CppConversationalQueryTokenUsage
+  chat_tokens?: CppConversationalQueryTokenUsage
+  chat_id?: string
+  natural_language_processing_time?: CppMilliseconds
+  generated_statement_executed?: boolean
+}
+export interface CppConversationalQueryLifecycleResult {
+  next_handle: CppConversationalQueryChatHandle
+  meta: CppQueryResponseQueryMetaData
+  fields: CppConversationalQueryResponseFields
+  // ctx
+}
 
 export interface CppConnectionAutogen {
   prepend(
@@ -3450,6 +3588,7 @@ export interface CppBindingAutogen {
     index_failure: CppErrcQuery
     prepared_statement_failure: CppErrcQuery
     dml_failure: CppErrcQuery
+    conversational_chat_currently_unavailable: CppErrcQuery
   }
   errc_analytics: {
     compilation_failure: CppErrcAnalytics
@@ -3628,6 +3767,11 @@ export interface CppBindingAutogen {
     no_preference: CppReadPreference
     selected_server_group: CppReadPreference
     selected_server_group_or_all_available: CppReadPreference
+  }
+  conversational_query_output: {
+    sqlpp: CppConversationalQueryOutput
+    fts_sqlpp: CppConversationalQueryOutput
+    js_udf: CppConversationalQueryOutput
   }
   vector_query_combination: {
     combination_and: CppVectorQueryCombination
@@ -3877,6 +4021,28 @@ export interface CppQueryError extends CppErrorBase {
   retry_reasons: CppRetryReason[]
 }
 
+export interface CppConversationalQueryError extends CppErrorBase {
+  ctxtype: 'conversational_query'
+  first_error_code: number
+  first_error_message: string
+  first_error_reason_code?: number
+  first_error_reason_message: string
+  client_context_id: string
+  statement: string
+  parameters?: string
+  method: string
+  path: string
+  http_status: number
+  http_body: string
+  last_dispatched_to?: string
+  last_dispatched_from?: string
+  retry_attempts: number
+  retry_reasons: CppRetryReason[]
+  chat_id?: string
+  owner?: string
+  operation: string
+}
+
 export interface CppSearchError extends CppErrorBase {
   ctxtype: 'search'
   client_context_id: string
@@ -3963,6 +4129,7 @@ export type CppError =
   | CppSubdocError
   | CppViewError
   | CppQueryError
+  | CppConversationalQueryError
   | CppSearchError
   | CppAnalyticsError
   | CppHttpError
@@ -4077,6 +4244,54 @@ export interface CppConnection extends CppConnectionAutogen {
   ): void
 
   getClusterLabels(): CppClusterLabelsResponse
+
+  conversationalQuery(
+    options: CppConversationalQueryOneShotRequest & CppObservableRequest,
+    callback: (
+      err: CppError | null,
+      result: CppConversationalStreamStart | null
+    ) => void
+  ): void
+
+  conversationalQueryAsk(
+    options: CppConversationalQueryAskRequest & CppObservableRequest,
+    callback: (
+      err: CppError | null,
+      result: CppConversationalStreamStart | null
+    ) => void
+  ): void
+
+  conversationalQueryBeginChat(
+    options: CppConversationalQueryBeginChatRequest & CppObservableRequest,
+    callback: (
+      err: CppError | null,
+      result: CppConversationalLifecycleResponse | null
+    ) => void
+  ): void
+
+  conversationalQueryPause(
+    options: CppConversationalQueryPauseRequest & CppObservableRequest,
+    callback: (
+      err: CppError | null,
+      result: CppConversationalLifecycleResponse | null
+    ) => void
+  ): void
+
+  conversationalQueryResume(
+    options: CppConversationalQueryResumeRequest & CppObservableRequest,
+    callback: (
+      err: CppError | null,
+      result: CppConversationalLifecycleResponse | null
+    ) => void
+  ): void
+
+  conversationalQueryEnd(
+    options: CppConversationalQueryEndRequest & CppObservableRequest,
+    callback: (
+      err: CppError | null,
+      result: CppConversationalLifecycleResponse | null
+    ) => void
+  ): void
 }
 
 export interface CppTransactionKeyspace {

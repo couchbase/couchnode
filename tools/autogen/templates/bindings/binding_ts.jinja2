@@ -14,6 +14,9 @@ export interface {{ iface.ts_name }} {
 {% for field in iface.fields %}
 {% if field.kind == 'comment' %}
   // {{ field.name }}
+{% elif field.kind == 'variant' and field.optional %}
+  {{ field.name }}_name?: string
+  {{ field.name }}_value?: {{ field.ts_type }}
 {% elif field.kind == 'variant' %}
   {{ field.name }}_name: string
   {{ field.name }}_value: {{ field.ts_type }}

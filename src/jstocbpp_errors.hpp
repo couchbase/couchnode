@@ -5,6 +5,7 @@
 #include "jstocbpp_cpptypes.hpp"
 
 #include <core/cluster.hxx>
+#include <core/error_context/conversational_query.hxx>
 #include <core/error_context/query_error_context.hxx>
 #include <core/operations/management/error_utils.hxx>
 #include <core/tracing/wrapper_sdk_tracer.hxx>
@@ -203,6 +204,55 @@ struct js_to_cbpp_t<couchbase::core::error_context::query> {
                 cbpp_to_js(env, ctx.last_dispatched_from));
         err.Set("retry_attempts", cbpp_to_js(env, ctx.retry_attempts));
         err.Set("retry_reasons", cbpp_to_js(env, ctx.retry_reasons));
+        err.Set("cpp_core_span", cbpp_wrapper_span_to_js(env, wrapperSpan));
+        return err.Value();
+    }
+};
+
+// The core has already mapped the error, so unlike error_context::query it is
+// not re-translated here.
+template <>
+struct js_to_cbpp_t<couchbase::core::error_context::conversational_query> {
+    static inline Napi::Value
+    to_js(Napi::Env env,
+          const couchbase::core::error_context::conversational_query &ctx,
+          std::shared_ptr<couchbase::core::tracing::wrapper_sdk_span>
+              wrapperSpan = nullptr)
+    {
+        const auto &base = ctx.base;
+        if (!base.ec) {
+            return env.Null();
+        }
+
+        Napi::Error err = Napi::Error::New(env, base.ec.message());
+        err.Set("ctxtype", Napi::String::New(env, "conversational_query"));
+        err.Set("code", cbpp_to_js(env, base.ec.value()));
+
+        err.Set("first_error_code", cbpp_to_js(env, base.first_error_code));
+        err.Set("first_error_message",
+                cbpp_to_js(env, base.first_error_message));
+        err.Set("first_error_reason_code",
+                cbpp_to_js(env, base.first_error_reason_code));
+        err.Set("first_error_reason_message",
+                cbpp_to_js(env, base.first_error_reason_message));
+        err.Set("client_context_id", cbpp_to_js(env, base.client_context_id));
+        err.Set("statement", cbpp_to_js(env, base.statement));
+        err.Set("parameters", cbpp_to_js(env, base.parameters));
+
+        err.Set("method", cbpp_to_js(env, base.method));
+        err.Set("path", cbpp_to_js(env, base.path));
+        err.Set("http_status", cbpp_to_js(env, base.http_status));
+        err.Set("http_body", cbpp_to_js(env, base.http_body));
+
+        err.Set("last_dispatched_to", cbpp_to_js(env, base.last_dispatched_to));
+        err.Set("last_dispatched_from",
+                cbpp_to_js(env, base.last_dispatched_from));
+        err.Set("retry_attempts", cbpp_to_js(env, base.retry_attempts));
+        err.Set("retry_reasons", cbpp_to_js(env, base.retry_reasons));
+
+        err.Set("chat_id", cbpp_to_js(env, ctx.chat_id));
+        err.Set("owner", cbpp_to_js(env, ctx.owner));
+        err.Set("operation", cbpp_to_js(env, ctx.operation));
         err.Set("cpp_core_span", cbpp_wrapper_span_to_js(env, wrapperSpan));
         return err.Value();
     }

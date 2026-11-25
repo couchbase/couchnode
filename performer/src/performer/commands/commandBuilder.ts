@@ -17,6 +17,7 @@ import { ISdkCommand } from "./command";
 import { SdkAuthCommand } from "./authCommand";
 import { SdkBucketMgmtCommand } from "./bucketMgmtCommand";
 import { SdkCollectionMgmtCommand } from "./collectionMgmtCommand";
+import { SdkConversationalQueryCommand } from "./conversationalQueryCommand";
 import { SdkKeyValueCommandBuilder } from "./keyValueCommand";
 
 import { SdkQueryCommand } from "./queryCommand";
@@ -150,6 +151,14 @@ export class CommandBuilder {
           initiated,
         );
         // [end]
+      } else if (clusterCommand.hasConversationalQuery()) {
+        return SdkConversationalQueryCommand.buildCommand(
+          clusterCommand,
+          connection,
+          initiated,
+          command.getReturnResult(),
+          spanOwner,
+        );
       } else {
         throw new NotImplementedError("Unimplemented cluster command.");
       }

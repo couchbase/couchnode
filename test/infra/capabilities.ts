@@ -130,6 +130,11 @@ export enum ServerFeature {
   Diagnostics = 'diagnostics',
   /** Custom score and filter search queries. Enterprise Edition only. */
   SearchCustomScriptQueries = 'search_custom_script_queries',
+  /**
+   * Conversational Query (RFC 86): `USING AI` and the chat statements. Suites
+   * using it also need a model provider; see `infra/modelprovider.ts`.
+   */
+  ConversationalQuery = 'conversational_query',
 }
 
 export const ALL_FEATURES: readonly ServerFeature[] = Object.freeze(
@@ -186,6 +191,7 @@ export const FEATURE_MIN_VERSION: Readonly<
   [ServerFeature.MutationMacros]: V(0, 0, 0),
   [ServerFeature.Diagnostics]: V(0, 0, 0),
   [ServerFeature.SearchCustomScriptQueries]: V(8, 5, 0),
+  [ServerFeature.ConversationalQuery]: V(8, 5, 0),
 })
 
 /**
@@ -299,6 +305,9 @@ export const PROTOCOL_GAPS: Readonly<
     [ServerFeature.VectorSearch]: Object.freeze({
       note: 'the gateway cannot carry a vector query yet, so the SDK refuses it',
     }),
+    [ServerFeature.ConversationalQuery]: Object.freeze({
+      note: 'the gateway cannot route to a Query node by UUID, so the SDK refuses Conversational Query',
+    }),
     [ServerFeature.NumVbucketsSetting]: Object.freeze({
       note: 'the protos carry no vBucket count, so the SDK neither reports one nor sets one',
     }),
@@ -360,6 +369,7 @@ export const FEATURE_SERVICES: Readonly<
   [ServerFeature.AnalyticsPendingMutations]: 'analytics',
   [ServerFeature.Eventing]: 'eventing',
   [ServerFeature.ScopeEventingFunctionManagement]: 'eventing',
+  [ServerFeature.ConversationalQuery]: 'query',
   // Ungated, each deliberately.
   [ServerFeature.KeyValue]: null,
   [ServerFeature.Ssl]: null,

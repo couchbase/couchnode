@@ -176,4 +176,8 @@ enum Caps {
 
   // The SDK has support for the CustomScoreQuery and CustomFilterQuery SearchQuery types
   SDK_SEARCH_CUSTOM_SCRIPT_QUERIES = 47;
+
+  // The SDK supports Conversational Query (SDK-RFC 86).
+  // This is everything under sdk.cluster.conversational_query, including SDK_CHAT_CURRENTLY_UNAVAILABLE_EXCEPTION.
+  SDK_CONVERSATIONAL_QUERY = 53;
 }

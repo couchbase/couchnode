@@ -286,6 +286,7 @@ class Performer {
     sdkCaps.push(SdkCapsPb.PROTOSTELLAR);
     sdkCaps.push(SdkCapsPb.SDK_COUCHBASE2_OBSERVABILITY);
     sdkCaps.push(SdkCapsPb.SDK_SEARCH_CUSTOM_SCRIPT_QUERIES);
+    sdkCaps.push(SdkCapsPb.SDK_CONVERSATIONAL_QUERY);
     returnResult.setSdkImplementationCapsList(sdkCaps);
     const performerCaps = [
       PerformerCapsPb.KV_SUPPORT_1,

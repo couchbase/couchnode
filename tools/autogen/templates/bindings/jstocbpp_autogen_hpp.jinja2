@@ -13,6 +13,12 @@ struct js_to_cbpp_t<{{ struct.cpp_name }}> {
 {% for variant in struct.from_js_variants %}
         auto {{ variant.name }}_name = jsToCbpp<std::string>(jsObj.Get("{{ variant.name }}_name"));
         {{ variant.declared_type }} {{ variant.name }};
+{% if variant.optional %}
+        // No tag: the optional variant is absent.
+        if ({{ variant.name }}_name.empty()) {
+        }
+        else
+{% endif %}
 {% for branch in variant.branches %}
 {% if branch.is_else %}
         else {
@@ -58,11 +64,17 @@ struct js_to_cbpp_t<{{ struct.cpp_name }}> {
     {
         auto resObj = Napi::Object::New(env);
 {% for variant in struct.to_js_variants %}
+{% if variant.optional %}
+        // No tag: the optional variant is absent.
+        if (!cppObj.{{ variant.name }}.has_value()) {
+        }
+        else
+{% endif %}
 {% for branch in variant.branches %}
 {% if branch.is_else %}
         else {
 {% else %}
-        {{ branch.keyword }} std::holds_alternative<{{ branch.cpp_name }}>(cppObj.{{ variant.name }})) {
+        {{ branch.keyword }} std::holds_alternative<{{ branch.cpp_name }}>(cppObj.{{ variant.name }}{% if variant.optional %}.value(){% endif %})) {
 {% endif %}
             resObj.Set("{{ variant.name }}_name", cbpp_to_js<std::string>(env, "{{ branch.tag }}"));
         }

@@ -18,6 +18,7 @@ import { Bucket } from './bucket'
 import { BucketManager } from './bucketmanager'
 import { knownProfiles } from './configProfile'
 import { ConnSpec } from './connspec'
+import { ConversationalQuery } from './conversationalquery'
 import { DiagnoticsExecutor, PingExecutor } from './diagnosticsexecutor'
 import { FeatureNotAvailableError } from './errors'
 import {
@@ -46,7 +47,11 @@ import { NoOpMeter, NoOpTracer } from './observability'
 import { ObservableRequestHandler } from './observabilityhandler'
 import { ObservabilityInstruments, StreamingOp } from './observabilitytypes'
 import { HttpOpAttributesOptions } from './observabilityutilities'
-import { OpenQueryStream, QueryExecutor } from './queryexecutor'
+import {
+  CancellableIterator,
+  OpenQueryStream,
+  QueryExecutor,
+} from './queryexecutor'
 import { QueryIndexManager } from './queryindexmanager'
 import { QueryMetaData, QueryOptions, QueryResult } from './querytypes'
 import { SearchExecutor } from './searchexecutor'
@@ -466,7 +471,7 @@ export class Cluster {
   private _meter: Meter | undefined
   private _logger: CouchbaseLogger
   private _closing: boolean
-  private _openQueryStreams: Set<OpenQueryStream>
+  private _openQueryStreams: Set<OpenQueryStream<CancellableIterator>>
   private _backend: ImplementedBackend | undefined
 
   /**
@@ -501,7 +506,7 @@ export class Cluster {
   /**
    * @internal
    */
-  get openQueryStreams(): Set<OpenQueryStream> {
+  get openQueryStreams(): Set<OpenQueryStream<CancellableIterator>> {
     return this._openQueryStreams
   }
 
@@ -924,6 +929,23 @@ export class Cluster {
       () => exec.query<TRow>(statement, options_),
       callback
     )
+  }
+
+  /**
+   * Returns a ConversationalQuery, for one-shot natural-language queries and
+   * multi-turn chats.
+   *
+   * @throws {@link FeatureNotAvailableError} On a couchbase2:// cluster.
+   */
+  conversationalQuery(): ConversationalQuery {
+    if (this._backend) {
+      throw new FeatureNotAvailableError(
+        new Error(
+          'Conversational Query is not supported on a couchbase2:// connection.'
+        )
+      )
+    }
+    return new ConversationalQuery(this)
   }
 
   /**

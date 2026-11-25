@@ -95,6 +95,12 @@ export * from './bucketmanager'
 export * from './cluster'
 export * from './collection'
 export * from './collectionmanager'
+export {
+  ConversationalQueryChat,
+  ConversationalQuery,
+  ConversationalQueryPromise,
+} from './conversationalquery'
+export * from './conversationalquerytypes'
 export * from './crudoptypes'
 export * from './datastructures'
 export * from './diagnosticstypes'

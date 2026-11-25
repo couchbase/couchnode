@@ -737,6 +737,9 @@ void Constants::InitAutogen(Napi::Env env, Napi::Object exports)
                 {"prepared_statement_failure",
                  couchbase::errc::query::prepared_statement_failure},
                 {"dml_failure", couchbase::errc::query::dml_failure},
+                {"conversational_chat_currently_unavailable",
+                 couchbase::errc::query::
+                     conversational_chat_currently_unavailable},
             }));
 
     exports.Set(
@@ -1104,6 +1107,18 @@ void Constants::InitAutogen(Napi::Env env, Napi::Object exports)
                 {"selected_server_group_or_all_available",
                  couchbase::read_preference::
                      selected_server_group_or_all_available},
+            }));
+
+    exports.Set(
+        "conversational_query_output",
+        cbppEnumToJs<couchbase::core::conversational_query::output>(
+            env,
+            {
+                {"sqlpp", couchbase::core::conversational_query::output::sqlpp},
+                {"fts_sqlpp",
+                 couchbase::core::conversational_query::output::fts_sqlpp},
+                {"js_udf",
+                 couchbase::core::conversational_query::output::js_udf},
             }));
 
     exports.Set(

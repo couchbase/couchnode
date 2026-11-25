@@ -87,17 +87,29 @@ export class QueryAbort {
 
 /**
  * @internal
+ */
+export interface CancellableIterator {
+  /**
+   * @internal
+   */
+  cancel(): void
+}
+
+/**
+ * @internal
  *
  * Tracks a live native query stream so that the cluster can cancel it and
  * wait for it to settle before tearing the connection down.  Once close() has
  * started, nothing may post new work to the io context, so every stream must
  * deliver a terminal result before the connection is shut down.
  */
-export class OpenQueryStream {
+export class OpenQueryStream<
+  TIterator extends CancellableIterator = CppQueryStreamIterator,
+> {
   /**
    * @internal
    */
-  readonly iterator: CppQueryStreamIterator
+  readonly iterator: TIterator
 
   /**
    * @internal
@@ -114,11 +126,7 @@ export class OpenQueryStream {
   /**
    * @internal
    */
-  constructor(
-    cluster: Cluster,
-    iterator: CppQueryStreamIterator,
-    abort?: QueryAbort
-  ) {
+  constructor(cluster: Cluster, iterator: TIterator, abort?: QueryAbort) {
     this._cluster = cluster
     this.iterator = iterator
     this._abort = abort

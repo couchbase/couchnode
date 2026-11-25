@@ -1,4 +1,5 @@
 import {
+  ConversationalQueryChat,
   Cluster,
   // [if:4.7.0]
   Meter,
@@ -50,6 +51,9 @@ export type StreamRegistry = {
 export class Connection {
   private _cluster: Cluster | undefined;
 
+  /** Conversational Query chats, by the driver's chat_ref. */
+  readonly chats: Map<string, ConversationalQueryChat> = new Map();
+
   get cluster(): Cluster {
     if (!this._cluster) {
       throw new Error("Cluster is not initialized");
@@ -62,6 +66,7 @@ export class Connection {
   }
 
   async shutdown(): Promise<void> {
+    this.chats.clear();
     await this.cluster.close();
   }
 }

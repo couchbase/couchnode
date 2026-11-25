@@ -28,7 +28,8 @@ from typing import (Any,
                     Tuple)
 
 from tools.autogen.core.binding_builder import (field_is_ignored,
-                                                iter_variant_types)
+                                                iter_variant_types,
+                                                unwrap_optional_variant)
 
 
 def get_pip_clang_version() -> Optional[str]:
@@ -126,7 +127,8 @@ def validate_variants(structs: Dict[str, Any],
             errors.append(f'{label}: registered as a variant, but the struct declares no such field')
             continue
 
-        field_type = field.get('type', {})
+        # An optional variant is registered the same way; absent marshals as no tag at all.
+        field_type = unwrap_optional_variant(field.get('type', {}))
         if field_type.get('name') != 'std::variant':
             errors.append(f'{label}: registered as a variant, but it is a '
                           f'{field_type.get("name")}')

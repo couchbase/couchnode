@@ -1,5 +1,6 @@
 #include "connection.hpp"
 #include "cas.hpp"
+#include "conversational_stream_iterator.hpp"
 #include "instance.hpp"
 #include "jstocbpp.hpp"
 #include "mutationtoken.hpp"
@@ -11,6 +12,8 @@
 #include <core/agent_group.hxx>
 #include <core/cluster.hxx>
 #include <core/cluster_label_listener.hxx>
+#include <core/conversational_query/stream.hxx>
+#include <core/conversational_query/types.hxx>
 #include <core/operations/management/freeform.hxx>
 #include <core/query_stream.hxx>
 #include <core/range_scan_orchestrator.hxx>
@@ -50,6 +53,18 @@ void Connection::Init(Napi::Env env, Napi::Object exports)
             InstanceMethod<&Connection::jsPing>("ping"),
             InstanceMethod<&Connection::jsScan>("scan"),
             InstanceMethod<&Connection::jsQueryStream>("queryStream"),
+            InstanceMethod<&Connection::jsConversationalQuery>(
+                "conversationalQuery"),
+            InstanceMethod<&Connection::jsConversationalQueryAsk>(
+                "conversationalQueryAsk"),
+            InstanceMethod<&Connection::jsConversationalQueryBeginChat>(
+                "conversationalQueryBeginChat"),
+            InstanceMethod<&Connection::jsConversationalQueryPause>(
+                "conversationalQueryPause"),
+            InstanceMethod<&Connection::jsConversationalQueryResume>(
+                "conversationalQueryResume"),
+            InstanceMethod<&Connection::jsConversationalQueryEnd>(
+                "conversationalQueryEnd"),
             InstanceMethod<&Connection::jsGetClusterLabels>("getClusterLabels"),
             // A test seam, never called from `lib/`.
             InstanceMethod<&Connection::jsStallIo>("_stallIo"),
@@ -737,6 +752,243 @@ Napi::Value Connection::jsQueryStream(const Napi::CallbackInfo &info)
         });
 
     return env.Null();
+}
+
+namespace
+{
+using WrapperSpan = std::shared_ptr<couchbase::core::tracing::wrapper_sdk_span>;
+using ClusterLabels =
+    std::pair<std::optional<std::string>, std::optional<std::string>>;
+
+WrapperSpan wrapperSpanFromJs(Napi::Object optsJsObj)
+{
+    auto span_name = jsToCbpp<std::string>(optsJsObj.Get("wrapper_span_name"));
+    if (span_name.empty()) {
+        return nullptr;
+    }
+    return std::make_shared<couchbase::core::tracing::wrapper_sdk_span>(
+        span_name);
+}
+
+template <typename Request>
+Request conversationalRequestFromJs(Napi::Object optsJsObj,
+                                    const WrapperSpan &wrapperSpan)
+{
+    auto request = jsToCbpp<Request>(optsJsObj);
+    request.controls.parent_span = wrapperSpan;
+    return request;
+}
+
+void tagConversationalSpan(
+    const WrapperSpan &wrapperSpan,
+    const couchbase::core::error_context::conversational_query &ctx,
+    const ClusterLabels &clusterLabels)
+{
+    if (!wrapperSpan) {
+        return;
+    }
+    if (auto retries = get_cbpp_retries(ctx.base); retries > 0) {
+        wrapperSpan->add_tag("retries", retries);
+    }
+    if (clusterLabels.first.has_value()) {
+        wrapperSpan->add_tag("cluster_name", clusterLabels.first.value());
+    }
+    if (clusterLabels.second.has_value()) {
+        wrapperSpan->add_tag("cluster_uuid", clusterLabels.second.value());
+    }
+}
+} // namespace
+
+template <typename Request, typename Execute>
+Napi::Value Connection::conversationalStream(const Napi::CallbackInfo &info,
+                                             const char *resourceName,
+                                             Execute &&execute)
+{
+    auto env = info.Env();
+    auto optsJsObj = info[0].As<Napi::Object>();
+    auto callbackJsFn = info[1].As<Napi::Function>();
+
+    auto wrapperSpan = wrapperSpanFromJs(optsJsObj);
+    auto request = conversationalRequestFromJs<Request>(optsJsObj, wrapperSpan);
+    auto cookie = CallCookie(env, callbackJsFn, resourceName);
+    auto clusterLabels =
+        wrapperSpan != nullptr ? this->getClusterLabels() : ClusterLabels{};
+
+    execute(
+        this->_instance->_cluster, std::move(request),
+        [cookie = std::move(cookie), wrapperSpan,
+         clusterLabels = std::move(clusterLabels)](
+            couchbase::core::conversational_query::stream stream,
+            couchbase::core::error_context::conversational_query ctx) mutable {
+            cookie.invoke([stream = std::move(stream), ctx = std::move(ctx),
+                           wrapperSpan,
+                           clusterLabels = std::move(clusterLabels)](
+                              Napi::Env env, Napi::Function callback) mutable {
+                Napi::Value jsErr, jsRes;
+                try {
+                    tagConversationalSpan(wrapperSpan, ctx, clusterLabels);
+                    if (ctx.base.ec) {
+                        jsErr = cbpp_to_js(env, ctx, wrapperSpan);
+                        jsRes = env.Null();
+                    } else {
+                        auto fields = stream.fields();
+                        ConversationalStreamPayload payload{std::move(stream),
+                                                            wrapperSpan};
+                        auto ext =
+                            Napi::External<ConversationalStreamPayload>::New(
+                                env, &payload);
+                        auto resObj = Napi::Object::New(env);
+                        resObj.Set(
+                            "iterator",
+                            ConversationalStreamIterator::constructor(env).New(
+                                {ext}));
+                        resObj.Set(
+                            "fields",
+                            cbpp_to_js<couchbase::core::conversational_query::
+                                           response_fields>(env, fields));
+                        jsErr = env.Null();
+                        jsRes = resObj;
+                    }
+                } catch (const Napi::Error &e) {
+                    Napi::Value err = e.Value();
+                    Napi::Object errObj = err.As<Napi::Object>();
+                    errObj.Set("cpp_core_span",
+                               cbpp_wrapper_span_to_js(env, wrapperSpan));
+                    jsErr = errObj;
+                    jsRes = env.Null();
+                }
+                callback.Call({jsErr, jsRes});
+            });
+        });
+
+    return env.Null();
+}
+
+// The result is returned even on error; its next_handle must be adopted.
+template <typename Request, typename Execute>
+Napi::Value Connection::conversationalLifecycle(const Napi::CallbackInfo &info,
+                                                const char *resourceName,
+                                                Execute &&execute)
+{
+    auto env = info.Env();
+    auto optsJsObj = info[0].As<Napi::Object>();
+    auto callbackJsFn = info[1].As<Napi::Function>();
+
+    auto wrapperSpan = wrapperSpanFromJs(optsJsObj);
+    auto request = conversationalRequestFromJs<Request>(optsJsObj, wrapperSpan);
+    auto cookie = CallCookie(env, callbackJsFn, resourceName);
+    auto clusterLabels =
+        wrapperSpan != nullptr ? this->getClusterLabels() : ClusterLabels{};
+
+    execute(
+        this->_instance->_cluster, std::move(request),
+        [cookie = std::move(cookie), wrapperSpan,
+         clusterLabels = std::move(clusterLabels)](
+            couchbase::core::conversational_query::lifecycle_result
+                result) mutable {
+            cookie.invoke([result = std::move(result), wrapperSpan,
+                           clusterLabels = std::move(clusterLabels)](
+                              Napi::Env env, Napi::Function callback) mutable {
+                Napi::Value jsErr, jsRes;
+                try {
+                    tagConversationalSpan(wrapperSpan, result.ctx,
+                                          clusterLabels);
+                    jsErr = cbpp_to_js(env, result.ctx, wrapperSpan);
+                    auto resObj =
+                        cbpp_to_js<couchbase::core::conversational_query::
+                                       lifecycle_result>(env, result)
+                            .As<Napi::Object>();
+                    resObj.Set("cpp_core_span",
+                               cbpp_wrapper_span_to_js(env, wrapperSpan));
+                    jsRes = resObj;
+                } catch (const Napi::Error &e) {
+                    Napi::Value err = e.Value();
+                    Napi::Object errObj = err.As<Napi::Object>();
+                    errObj.Set("cpp_core_span",
+                               cbpp_wrapper_span_to_js(env, wrapperSpan));
+                    jsErr = errObj;
+                    jsRes = env.Null();
+                }
+                callback.Call({jsErr, jsRes});
+            });
+        });
+
+    return env.Null();
+}
+
+Napi::Value Connection::jsConversationalQuery(const Napi::CallbackInfo &info)
+{
+    return conversationalStream<
+        couchbase::core::conversational_query::one_shot_request>(
+        info, "cbConversationalQuery",
+        [](const couchbase::core::cluster &cluster, auto request,
+           auto &&handler) {
+            cluster.conversational_query(
+                std::move(request), std::forward<decltype(handler)>(handler));
+        });
+}
+
+Napi::Value Connection::jsConversationalQueryAsk(const Napi::CallbackInfo &info)
+{
+    return conversationalStream<
+        couchbase::core::conversational_query::ask_request>(
+        info, "cbConversationalQueryAsk",
+        [](const couchbase::core::cluster &cluster, auto request,
+           auto &&handler) {
+            cluster.conversational_query_ask(
+                std::move(request), std::forward<decltype(handler)>(handler));
+        });
+}
+
+Napi::Value
+Connection::jsConversationalQueryBeginChat(const Napi::CallbackInfo &info)
+{
+    return conversationalLifecycle<
+        couchbase::core::conversational_query::begin_chat_request>(
+        info, "cbConversationalQueryBeginChat",
+        [](const couchbase::core::cluster &cluster, auto request,
+           auto &&handler) {
+            cluster.conversational_query_begin_chat(
+                std::move(request), std::forward<decltype(handler)>(handler));
+        });
+}
+
+Napi::Value
+Connection::jsConversationalQueryPause(const Napi::CallbackInfo &info)
+{
+    return conversationalLifecycle<
+        couchbase::core::conversational_query::pause_request>(
+        info, "cbConversationalQueryPause",
+        [](const couchbase::core::cluster &cluster, auto request,
+           auto &&handler) {
+            cluster.conversational_query_pause(
+                std::move(request), std::forward<decltype(handler)>(handler));
+        });
+}
+
+Napi::Value
+Connection::jsConversationalQueryResume(const Napi::CallbackInfo &info)
+{
+    return conversationalLifecycle<
+        couchbase::core::conversational_query::resume_request>(
+        info, "cbConversationalQueryResume",
+        [](const couchbase::core::cluster &cluster, auto request,
+           auto &&handler) {
+            cluster.conversational_query_resume(
+                std::move(request), std::forward<decltype(handler)>(handler));
+        });
+}
+
+Napi::Value Connection::jsConversationalQueryEnd(const Napi::CallbackInfo &info)
+{
+    return conversationalLifecycle<
+        couchbase::core::conversational_query::end_request>(
+        info, "cbConversationalQueryEnd",
+        [](const couchbase::core::cluster &cluster, auto request,
+           auto &&handler) {
+            cluster.conversational_query_end(
+                std::move(request), std::forward<decltype(handler)>(handler));
+        });
 }
 
 std::pair<std::optional<std::string>, std::optional<std::string>>

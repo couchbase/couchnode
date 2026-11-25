@@ -870,6 +870,27 @@ export function contextFromCpp(err: CppError | null): ErrorContext | null {
       retry_attempts: err.retry_attempts ? err.retry_attempts : 0,
       retry_reasons: retry_reasons,
     })
+  } else if (err.ctxtype === 'conversational_query') {
+    context = new errctxs.ConversationalChatErrorContext({
+      statement: err.statement,
+      client_context_id: err.client_context_id,
+      parameters: err.parameters,
+      http_response_code: err.http_status,
+      http_response_body: err.http_body,
+      last_dispatched_from: err.last_dispatched_from
+        ? err.last_dispatched_from
+        : '',
+      last_dispatched_to: err.last_dispatched_to ? err.last_dispatched_to : '',
+      retry_attempts: err.retry_attempts ? err.retry_attempts : 0,
+      retry_reasons: retry_reasons,
+      chat_id: err.chat_id || undefined,
+      owner: err.owner || undefined,
+      operation: err.operation,
+      first_error_code: err.first_error_code || undefined,
+      first_error_message: err.first_error_message || undefined,
+      first_error_reason_code: err.first_error_reason_code,
+      first_error_reason_message: err.first_error_reason_message || undefined,
+    })
   } else if (err.ctxtype === 'search') {
     context = new errctxs.SearchErrorContext({
       index_name: err.index_name,
@@ -1139,6 +1160,11 @@ export function errorFromCpp(err: CppError | null): Error | null {
       return new errs.PreparedStatementFailureError(baseErr, context)
     case binding.errc_query.dml_failure:
       return new errs.DmlFailureError(baseErr, context)
+    case binding.errc_query.conversational_chat_currently_unavailable:
+      return new errs.ConversationalChatCurrentlyUnavailableError(
+        baseErr,
+        context
+      )
 
     case binding.errc_analytics.compilation_failure:
       return new errs.CompilationFailureError(baseErr, context)

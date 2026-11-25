@@ -13,6 +13,7 @@ export type ErrorContextTypes =
   | AnalyticsErrorContext
   | HttpErrorContext
   | GenericErrorContext
+  | ConversationalChatErrorContext
 
 /**
  * Generic base class for all known error context types.
@@ -409,5 +410,62 @@ export class GenericErrorContext extends ErrorContext {
     this.debug_info = data.debug_info
     this.request_info = data.request_info
     this.last_error = data.last_error
+  }
+}
+
+/**
+ * The error context information for a Conversational Query operation.
+ *
+ * @category Error Handling
+ */
+export class ConversationalChatErrorContext extends QueryErrorContext {
+  /**
+   * The chat id, if there is one.
+   */
+  chat_id?: string
+
+  /**
+   * The node UUID of the chat's retained owner, when one is retained.
+   */
+  owner?: string
+
+  /**
+   * The operation: `query`, `begin_chat`, `ask`, `pause`, `resume` or `end`.
+   */
+  operation: string
+
+  /**
+   * The code of the first error returned by the server.
+   */
+  first_error_code?: number
+
+  /**
+   * The message of the first error returned by the server.
+   */
+  first_error_message?: string
+
+  /**
+   * The code of the first error's reason.
+   */
+  first_error_reason_code?: number
+
+  /**
+   * The message of the first error's reason.
+   */
+  first_error_reason_message?: string
+
+  /**
+   * @internal
+   */
+  constructor(data: ConversationalChatErrorContext) {
+    super(data)
+
+    this.chat_id = data.chat_id
+    this.owner = data.owner
+    this.operation = data.operation
+    this.first_error_code = data.first_error_code
+    this.first_error_message = data.first_error_message
+    this.first_error_reason_code = data.first_error_reason_code
+    this.first_error_reason_message = data.first_error_reason_message
   }
 }

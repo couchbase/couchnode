@@ -32,6 +32,9 @@ from typing import (Any,
 # Namespace prefixes stripped from a fully-qualified name, longest first.
 _NAME_PREFIXES = ('couchbase::core::operations::', 'couchbase::core::', 'couchbase::')
 
+# The default for renderer.operation_namespaces.
+_OPERATIONS_NAMESPACE = 'couchbase::core::operations::'
+
 # len('_request_with_legacy_durability'), the suffix dropped to recover the response name.
 LEGACY_DURABILITY_SUFFIX_LEN = 31
 
@@ -76,6 +79,18 @@ WRAPPER_SPAN_TYPE = 'couchbase::core::tracing::wrapper_sdk_span'
 
 def uppercase_first(name: str) -> str:
     return name[:1].upper() + name[1:]
+
+
+def unwrap_optional_variant(type_model: Dict[str, Any]) -> Dict[str, Any]:
+    """The std::variant inside a std::optional<std::variant<...>>, or the type unchanged.
+
+    A registered variant field may be declared optional.  It is flattened the same way, and
+    an absent value marshals as no `<field>_name` at all.
+    """
+    of = type_model.get('of') if type_model.get('name') == 'std::optional' else None
+    if isinstance(of, dict) and of.get('name') == 'std::variant':
+        return of
+    return type_model
 
 
 def iter_variant_types(type_model: Optional[Dict[str, Any]]) -> Iterator[Dict[str, Any]]:
@@ -130,6 +145,12 @@ class BindingBuilder:
         self._ignored_fields = set(config.get('ignored_fields', []))
         self._private_field_structs = list(config.get('structs_with_allowed_private_fields', []))
         self._bigint_fields = dict(config.get('bigint_fields', {}))
+        # Only a request struct in one of these namespaces is an operation: it gets a
+        # connection method calling cluster.execute(), and its parent_span becomes the wrapper
+        # span.  A `_request` struct elsewhere (e.g. couchbase::core::conversational_query, whose
+        # requests go through named cluster methods) is marshalled as plain data.
+        self._operation_namespaces = tuple(config.get('operation_namespaces',
+                                                      [_OPERATIONS_NAMESPACE]))
         self._optional_ts_fields = dict(config.get('optional_ts_fields', {}))
 
         # (struct, field) -> {alternative: tag}.  Addressed as a pair, so a field name shared
@@ -149,14 +170,20 @@ class BindingBuilder:
         self._reqs_with_tracing: List[str] = []
         self._resps_with_tracing: List[str] = []
         for struct in structs:
-            req_name = self.op_req_name(struct['name'])
+            name = struct['name']
+            is_operation = self.is_operation_struct(name)
+            req_name = self.op_req_name(name) if is_operation else None
             if req_name:
                 self._op_req_types.append(req_name)
+            # Tracing is wired for operations and for the listed observable types (the range
+            # scan options).  Elsewhere `parent_span` and `cpp_core_span` are left unmarshalled:
+            # conversational_query's controls carry a parent_span the connection method sets.
+            traced = is_operation or name in self._other_observable_types
             field_names = {f['name'] for f in struct['fields']}
-            if 'parent_span' in field_names:
-                self._reqs_with_tracing.append(struct['name'])
-            if 'cpp_core_span' in field_names:
-                self._resps_with_tracing.append(struct['name'])
+            if traced and 'parent_span' in field_names:
+                self._reqs_with_tracing.append(name)
+            if traced and 'cpp_core_span' in field_names:
+                self._resps_with_tracing.append(name)
 
         # Hand-written and internal types are marshalled elsewhere.
         self._structs = [s for s in structs
@@ -319,6 +346,9 @@ class BindingBuilder:
     def bigint_type(self, struct_name: str, field_name: str) -> Optional[str]:
         return self._bigint_fields.get(struct_name, {}).get(field_name)
 
+    def is_operation_struct(self, struct_name: str) -> bool:
+        return struct_name.startswith(self._operation_namespaces)
+
     def request_has_tracing(self, op_name: str) -> bool:
         return any(self.op_req_name(r) == op_name for r in self._reqs_with_tracing)
 
@@ -366,9 +396,9 @@ class BindingBuilder:
                        if name.endswith('_with_legacy_durability')
                        else self.struct_ts_name(name))
             field_names = {f['name'] for f in struct['fields']}
-            if 'parent_span' in field_names:
+            if self.struct_is_traced_request(name):
                 base = 'CppObservableRequest'
-            elif 'cpp_core_span' in field_names:
+            elif self.struct_is_traced_response(name):
                 base = 'CppObservableResponse'
             else:
                 base = None
@@ -418,6 +448,10 @@ class BindingBuilder:
         bigint = self.bigint_type(struct['name'], name)
         field_type = field['type']
 
+        if self.is_variant_field(struct, name):
+            return {'kind': 'variant', 'name': name,
+                    'optional': field_type['name'] == 'std::optional',
+                    'ts_type': self.ts_type(unwrap_optional_variant(field_type))}
         if field_type['name'] == 'std::optional':
             return {'kind': 'field', 'name': name, 'optional': True,
                     'ts_type': bigint or self.ts_type(field_type['of'])}
@@ -428,8 +462,6 @@ class BindingBuilder:
         ts_type = bigint or self.ts_type(field_type)
         if name in self._optional_ts_fields.get(struct['name'], []):
             return {'kind': 'field', 'name': name, 'optional': True, 'ts_type': ts_type}
-        if self.is_variant_field(struct, name):
-            return {'kind': 'variant', 'name': name, 'ts_type': ts_type}
         # A request accepts the looser CppCasInput; only a response hands back a CppCas.
         if ts_type == 'CppCas' and ts_name.endswith('Request'):
             return {'kind': 'field', 'name': name, 'optional': False, 'ts_type': 'CppCasInput'}
@@ -488,7 +520,7 @@ class BindingBuilder:
         alternative is filtered out of the chain, so the last emitted index never reaches
         the end of the declared alternatives and every branch stays an explicit test.
         """
-        alternatives = field['type']['of']
+        alternatives = unwrap_optional_variant(field['type'])['of']
         tags = self._variant_tags[(struct['name'], field['name'])]
         emitted = [t for t in alternatives if 'monostate' not in t['name']]
         branches = []
@@ -502,19 +534,24 @@ class BindingBuilder:
         return branches
 
     def _from_js_variant(self, struct: Dict[str, Any], field: Dict[str, Any]) -> Dict[str, Any]:
-        alternatives = field['type']['of']
+        optional = field['type']['name'] == 'std::optional'
+        alternatives = unwrap_optional_variant(field['type'])['of']
         emitted = [t for t in alternatives if 'monostate' not in t['name']]
         has_monostate = any('monostate' in t['name'] for t in alternatives)
         declared = (('std::monostate,' if has_monostate else '')
                     + ', '.join(self.cpp_type(t) for t in emitted))
+        declared_type = f'std::variant<{declared}>'
         return {
             'name': field['name'],
-            'declared_type': f'std::variant<{declared}>',
+            'optional': optional,
+            'declared_type': f'std::optional<{declared_type}>' if optional else declared_type,
             'branches': self._variant_branches(struct, field),
         }
 
     def _to_js_variant(self, struct: Dict[str, Any], field: Dict[str, Any]) -> Dict[str, Any]:
-        return {'name': field['name'], 'branches': self._variant_branches(struct, field)}
+        return {'name': field['name'],
+                'optional': field['type']['name'] == 'std::optional',
+                'branches': self._variant_branches(struct, field)}
 
     def _from_js_statement(self, struct: Dict[str, Any], field: Dict[str, Any]) -> Dict[str, Any]:
         name = field['name']

@@ -86,6 +86,11 @@ parser:
     - couchbase/read_preference.hxx
     - core/range_scan_options.hxx
     - core/range_scan_orchestrator_options.hxx
+    # Conversational Query (RFC 86).  Only the data structs: the operations are named
+    # cluster methods, not execute() overloads, so their connection methods are hand-written.
+    - core/conversational_query/types.hxx
+    - core/conversational_query/response.hxx
+    - core/conversational_query/stream.hxx
     - core/query_context.hxx
     - core/vector_query_combination.hxx
     - core/transactions/exceptions.hxx
@@ -195,6 +200,27 @@ parser:
     - couchbase::core::transactions::external_exception
     - couchbase::core::transactions::transaction_get_multi_mode
     - couchbase::core::transactions::transaction_get_multi_replicas_from_preferred_server_group_mode
+    # Listed one by one: stream.hxx also declares the stream and stream_impl classes and
+    # buffered_result, none of which JS marshals.
+    - couchbase::core::conversational_query::keyspace
+    - couchbase::core::conversational_query::output
+    - couchbase::core::conversational_query::capella_credential
+    - couchbase::core::conversational_query::credential_store_credential
+    - couchbase::core::conversational_query::api_key_credential
+    - couchbase::core::conversational_query::model_options
+    - couchbase::core::conversational_query::model_inputs
+    - couchbase::core::conversational_query::query_controls
+    - couchbase::core::conversational_query::lifecycle_controls
+    - couchbase::core::conversational_query::chat_handle
+    - couchbase::core::conversational_query::one_shot_request
+    - couchbase::core::conversational_query::begin_chat_request
+    - couchbase::core::conversational_query::ask_request
+    - couchbase::core::conversational_query::pause_request
+    - couchbase::core::conversational_query::resume_request
+    - couchbase::core::conversational_query::end_request
+    - couchbase::core::conversational_query::token_usage
+    - couchbase::core::conversational_query::response_fields
+    - couchbase::core::conversational_query::lifecycle_result
 
   # Types matching `types` are still skipped when their name contains any of
   # these fragments.
@@ -235,6 +261,13 @@ observability:
 # Rendering
 # ---------------------------------------------------------------------------
 renderer:
+  # Namespaces whose `_request` structs are operations: each gets a connection method calling
+  # cluster.execute(), and its parent_span is set from the wrapper span.  A `_request` struct
+  # anywhere else is marshalled as plain data (e.g. conversational_query, whose operations
+  # are named cluster methods with hand-written connection methods).
+  operation_namespaces:
+    - "couchbase::core::operations::"
+
   # Structs dropped before anything else is derived from the parsed model.
   excluded_structs:
     # Currently broken in the C++ core; excluded until it is fixed.
@@ -321,6 +354,17 @@ renderer:
           core_struct: couchbase::core::prefix_scan
         - tag: sampling_scan
           core_struct: couchbase::core::sampling_scan
+
+    # std::optional<std::variant>: an absent credential marshals as no credential_name.
+    - core_struct: couchbase::core::conversational_query::model_inputs
+      field: credential
+      alternatives:
+        - tag: capella
+          core_struct: couchbase::core::conversational_query::capella_credential
+        - tag: credential_store
+          core_struct: couchbase::core::conversational_query::credential_store_credential
+        - tag: api_key
+          core_struct: couchbase::core::conversational_query::api_key_credential
 
     - core_struct: couchbase::core::operations::search_request
       field: scoring

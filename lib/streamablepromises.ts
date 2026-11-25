@@ -136,6 +136,42 @@ export class StreamableRowPromise<T, TRow, TMeta> extends StreamablePromise<T> {
 
 /**
  * Provides the ability to be used as either a promise or an event emitter.  Enabling
+ * an application to easily retrieve all results using async/await or enabling
+ * streaming of results by listening for the generatedStatement, row and meta
+ * events. The generatedStatement event, when Query returned a statement, comes
+ * before any row.
+ */
+export class StreamableConversationalPromise<
+  T,
+  TRow,
+  TMeta,
+> extends StreamablePromise<T> {
+  constructor(
+    fn: (rows: TRow[], meta: TMeta, generatedStatement: string | undefined) => T
+  ) {
+    super((emitter, resolve, reject) => {
+      let err: Error | undefined
+      const rows: TRow[] = []
+      let meta: TMeta | undefined
+      let generatedStatement: string | undefined
+
+      emitter.on('generatedStatement', (s) => (generatedStatement = s))
+      emitter.on('row', (r) => rows.push(r))
+      emitter.on('meta', (m) => (meta = m))
+      emitter.on('error', (e) => (err = e))
+      emitter.on('end', () => {
+        if (err) {
+          return reject(err)
+        }
+
+        resolve(fn(rows, meta as TMeta, generatedStatement))
+      })
+    })
+  }
+}
+
+/**
+ * Provides the ability to be used as either a promise or an event emitter.  Enabling
  * an application to easily retrieve all replicas using async/await or enabling
  * streaming of replicas by listening for the replica event.
  */

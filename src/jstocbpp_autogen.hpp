@@ -5,6 +5,9 @@
 #include "jstocbpp_cpptypes.hpp"
 
 #include <core/cluster.hxx>
+#include <core/conversational_query/response.hxx>
+#include <core/conversational_query/stream.hxx>
+#include <core/conversational_query/types.hxx>
 #include <core/operations.hxx>
 #include <core/operations/document_view.hxx>
 #include <core/operations/management/analytics.hxx>
@@ -12417,6 +12420,713 @@ struct js_to_cbpp_t<couchbase::core::range_scan_orchestrator_options> {
         // tracer
         // span_tracker
         resObj.Set("cpp_core_span", cbpp_wrapper_span_to_js(env, wrapperSpan));
+        return resObj;
+    }
+};
+
+template <>
+struct js_to_cbpp_t<couchbase::core::conversational_query::keyspace> {
+    static inline couchbase::core::conversational_query::keyspace
+    from_js(Napi::Value jsVal)
+    {
+        auto jsObj = jsVal.ToObject();
+        couchbase::core::conversational_query::keyspace cppObj;
+        js_to_cbpp<std::string>(cppObj.bucket, jsObj.Get("bucket"));
+        js_to_cbpp<std::string>(cppObj.scope, jsObj.Get("scope"));
+        js_to_cbpp<std::string>(cppObj.collection, jsObj.Get("collection"));
+        return cppObj;
+    }
+    static inline Napi::Value
+    to_js(Napi::Env env,
+          const couchbase::core::conversational_query::keyspace &cppObj)
+    {
+        auto resObj = Napi::Object::New(env);
+        resObj.Set("bucket", cbpp_to_js<std::string>(env, cppObj.bucket));
+        resObj.Set("scope", cbpp_to_js<std::string>(env, cppObj.scope));
+        resObj.Set("collection",
+                   cbpp_to_js<std::string>(env, cppObj.collection));
+        return resObj;
+    }
+};
+
+template <>
+struct js_to_cbpp_t<couchbase::core::conversational_query::capella_credential> {
+    static inline couchbase::core::conversational_query::capella_credential
+    from_js(Napi::Value jsVal)
+    {
+        auto jsObj = jsVal.ToObject();
+        couchbase::core::conversational_query::capella_credential cppObj;
+        js_to_cbpp<std::string>(cppObj.email, jsObj.Get("email"));
+        js_to_cbpp<std::string>(cppObj.password, jsObj.Get("password"));
+        js_to_cbpp<std::string>(cppObj.organization_id,
+                                jsObj.Get("organization_id"));
+        return cppObj;
+    }
+    static inline Napi::Value to_js(
+        Napi::Env env,
+        const couchbase::core::conversational_query::capella_credential &cppObj)
+    {
+        auto resObj = Napi::Object::New(env);
+        resObj.Set("email", cbpp_to_js<std::string>(env, cppObj.email));
+        resObj.Set("password", cbpp_to_js<std::string>(env, cppObj.password));
+        resObj.Set("organization_id",
+                   cbpp_to_js<std::string>(env, cppObj.organization_id));
+        return resObj;
+    }
+};
+
+template <>
+struct js_to_cbpp_t<
+    couchbase::core::conversational_query::credential_store_credential> {
+    static inline couchbase::core::conversational_query::
+        credential_store_credential
+        from_js(Napi::Value jsVal)
+    {
+        auto jsObj = jsVal.ToObject();
+        couchbase::core::conversational_query::credential_store_credential
+            cppObj;
+        js_to_cbpp<std::string>(cppObj.name, jsObj.Get("name"));
+        return cppObj;
+    }
+    static inline Napi::Value to_js(
+        Napi::Env env,
+        const couchbase::core::conversational_query::credential_store_credential
+            &cppObj)
+    {
+        auto resObj = Napi::Object::New(env);
+        resObj.Set("name", cbpp_to_js<std::string>(env, cppObj.name));
+        return resObj;
+    }
+};
+
+template <>
+struct js_to_cbpp_t<couchbase::core::conversational_query::api_key_credential> {
+    static inline couchbase::core::conversational_query::api_key_credential
+    from_js(Napi::Value jsVal)
+    {
+        auto jsObj = jsVal.ToObject();
+        couchbase::core::conversational_query::api_key_credential cppObj;
+        js_to_cbpp<std::string>(cppObj.key, jsObj.Get("key"));
+        return cppObj;
+    }
+    static inline Napi::Value to_js(
+        Napi::Env env,
+        const couchbase::core::conversational_query::api_key_credential &cppObj)
+    {
+        auto resObj = Napi::Object::New(env);
+        resObj.Set("key", cbpp_to_js<std::string>(env, cppObj.key));
+        return resObj;
+    }
+};
+
+template <>
+struct js_to_cbpp_t<couchbase::core::conversational_query::model_options> {
+    static inline couchbase::core::conversational_query::model_options
+    from_js(Napi::Value jsVal)
+    {
+        auto jsObj = jsVal.ToObject();
+        couchbase::core::conversational_query::model_options cppObj;
+        js_to_cbpp<std::optional<std::string>>(cppObj.provider,
+                                               jsObj.Get("provider"));
+        js_to_cbpp<std::optional<std::string>>(cppObj.name, jsObj.Get("name"));
+        js_to_cbpp<std::optional<std::string>>(cppObj.endpoint,
+                                               jsObj.Get("endpoint"));
+        js_to_cbpp<std::optional<std::uint64_t>>(
+            cppObj.output_token_limit, jsObj.Get("output_token_limit"));
+        js_to_cbpp<std::optional<bool>>(cppObj.moderation,
+                                        jsObj.Get("moderation"));
+        js_to_cbpp<
+            std::map<std::string, couchbase::core::json_string, std::less<>>>(
+            cppObj.raw, jsObj.Get("raw"));
+        return cppObj;
+    }
+    static inline Napi::Value
+    to_js(Napi::Env env,
+          const couchbase::core::conversational_query::model_options &cppObj)
+    {
+        auto resObj = Napi::Object::New(env);
+        resObj.Set("provider", cbpp_to_js<std::optional<std::string>>(
+                                   env, cppObj.provider));
+        resObj.Set("name",
+                   cbpp_to_js<std::optional<std::string>>(env, cppObj.name));
+        resObj.Set("endpoint", cbpp_to_js<std::optional<std::string>>(
+                                   env, cppObj.endpoint));
+        resObj.Set("output_token_limit",
+                   cbpp_to_js<std::optional<std::uint64_t>>(
+                       env, cppObj.output_token_limit));
+        resObj.Set("moderation",
+                   cbpp_to_js<std::optional<bool>>(env, cppObj.moderation));
+        resObj.Set(
+            "raw",
+            cbpp_to_js<std::map<std::string, couchbase::core::json_string,
+                                std::less<>>>(env, cppObj.raw));
+        return resObj;
+    }
+};
+
+template <>
+struct js_to_cbpp_t<couchbase::core::conversational_query::model_inputs> {
+    static inline couchbase::core::conversational_query::model_inputs
+    from_js(Napi::Value jsVal)
+    {
+        auto jsObj = jsVal.ToObject();
+        auto credential_name =
+            jsToCbpp<std::string>(jsObj.Get("credential_name"));
+        std::optional<std::variant<
+            couchbase::core::conversational_query::capella_credential,
+            couchbase::core::conversational_query::credential_store_credential,
+            couchbase::core::conversational_query::api_key_credential>>
+            credential;
+        // No tag: the optional variant is absent.
+        if (credential_name.empty()) {
+        } else if (credential_name.compare("capella") == 0) {
+            credential = js_to_cbpp<
+                couchbase::core::conversational_query::capella_credential>(
+                jsObj.Get("credential_value"));
+        } else if (credential_name.compare("credential_store") == 0) {
+            credential = js_to_cbpp<couchbase::core::conversational_query::
+                                        credential_store_credential>(
+                jsObj.Get("credential_value"));
+        } else {
+            credential = js_to_cbpp<
+                couchbase::core::conversational_query::api_key_credential>(
+                jsObj.Get("credential_value"));
+        }
+        couchbase::core::conversational_query::model_inputs cppObj;
+        js_to_cbpp<std::optional<
+            couchbase::core::conversational_query::model_options>>(
+            cppObj.model, jsObj.Get("model"));
+        cppObj.credential = credential;
+        return cppObj;
+    }
+    static inline Napi::Value
+    to_js(Napi::Env env,
+          const couchbase::core::conversational_query::model_inputs &cppObj)
+    {
+        auto resObj = Napi::Object::New(env);
+        // No tag: the optional variant is absent.
+        if (!cppObj.credential.has_value()) {
+        } else if (std::holds_alternative<
+                       couchbase::core::conversational_query::
+                           capella_credential>(cppObj.credential.value())) {
+            resObj.Set("credential_name",
+                       cbpp_to_js<std::string>(env, "capella"));
+        } else if (std::holds_alternative<
+                       couchbase::core::conversational_query::
+                           credential_store_credential>(
+                       cppObj.credential.value())) {
+            resObj.Set("credential_name",
+                       cbpp_to_js<std::string>(env, "credential_store"));
+        } else {
+            resObj.Set("credential_name",
+                       cbpp_to_js<std::string>(env, "api_key"));
+        }
+        resObj.Set("model",
+                   cbpp_to_js<std::optional<
+                       couchbase::core::conversational_query::model_options>>(
+                       env, cppObj.model));
+        resObj.Set(
+            "credential_value",
+            cbpp_to_js<std::optional<std::variant<
+                couchbase::core::conversational_query::capella_credential,
+                couchbase::core::conversational_query::
+                    credential_store_credential,
+                couchbase::core::conversational_query::api_key_credential>>>(
+                env, cppObj.credential));
+        return resObj;
+    }
+};
+
+template <>
+struct js_to_cbpp_t<couchbase::core::conversational_query::query_controls> {
+    static inline couchbase::core::conversational_query::query_controls
+    from_js(Napi::Value jsVal)
+    {
+        auto jsObj = jsVal.ToObject();
+        couchbase::core::conversational_query::query_controls cppObj;
+        js_to_cbpp<std::optional<couchbase::query_scan_consistency>>(
+            cppObj.scan_consistency, jsObj.Get("scan_consistency"));
+        js_to_cbpp<std::vector<couchbase::mutation_token>>(
+            cppObj.mutation_state, jsObj.Get("mutation_state"));
+        js_to_cbpp<std::optional<std::chrono::milliseconds>>(
+            cppObj.scan_wait, jsObj.Get("scan_wait"));
+        js_to_cbpp<std::optional<bool>>(cppObj.use_replica,
+                                        jsObj.Get("use_replica"));
+        js_to_cbpp<std::optional<std::string>>(cppObj.client_context_id,
+                                               jsObj.Get("client_context_id"));
+        js_to_cbpp<bool>(cppObj.metrics, jsObj.Get("metrics"));
+        js_to_cbpp<std::optional<couchbase::query_profile>>(
+            cppObj.profile, jsObj.Get("profile"));
+        js_to_cbpp<std::optional<std::chrono::milliseconds>>(
+            cppObj.timeout, jsObj.Get("timeout"));
+        js_to_cbpp<
+            std::map<std::string, couchbase::core::json_string, std::less<>>>(
+            cppObj.raw, jsObj.Get("raw"));
+        // parent_span
+        // cpp_core_span
+        return cppObj;
+    }
+    static inline Napi::Value
+    to_js(Napi::Env env,
+          const couchbase::core::conversational_query::query_controls &cppObj)
+    {
+        auto resObj = Napi::Object::New(env);
+        resObj.Set("scan_consistency",
+                   cbpp_to_js<std::optional<couchbase::query_scan_consistency>>(
+                       env, cppObj.scan_consistency));
+        resObj.Set("mutation_state",
+                   cbpp_to_js<std::vector<couchbase::mutation_token>>(
+                       env, cppObj.mutation_state));
+        resObj.Set("scan_wait",
+                   cbpp_to_js<std::optional<std::chrono::milliseconds>>(
+                       env, cppObj.scan_wait));
+        resObj.Set("use_replica",
+                   cbpp_to_js<std::optional<bool>>(env, cppObj.use_replica));
+        resObj.Set("client_context_id", cbpp_to_js<std::optional<std::string>>(
+                                            env, cppObj.client_context_id));
+        resObj.Set("metrics", cbpp_to_js<bool>(env, cppObj.metrics));
+        resObj.Set("profile",
+                   cbpp_to_js<std::optional<couchbase::query_profile>>(
+                       env, cppObj.profile));
+        resObj.Set("timeout",
+                   cbpp_to_js<std::optional<std::chrono::milliseconds>>(
+                       env, cppObj.timeout));
+        resObj.Set(
+            "raw",
+            cbpp_to_js<std::map<std::string, couchbase::core::json_string,
+                                std::less<>>>(env, cppObj.raw));
+        // parent_span
+        // cpp_core_span
+        return resObj;
+    }
+};
+
+template <>
+struct js_to_cbpp_t<couchbase::core::conversational_query::lifecycle_controls> {
+    static inline couchbase::core::conversational_query::lifecycle_controls
+    from_js(Napi::Value jsVal)
+    {
+        auto jsObj = jsVal.ToObject();
+        couchbase::core::conversational_query::lifecycle_controls cppObj;
+        js_to_cbpp<std::optional<std::chrono::milliseconds>>(
+            cppObj.timeout, jsObj.Get("timeout"));
+        // parent_span
+        // cpp_core_span
+        return cppObj;
+    }
+    static inline Napi::Value to_js(
+        Napi::Env env,
+        const couchbase::core::conversational_query::lifecycle_controls &cppObj)
+    {
+        auto resObj = Napi::Object::New(env);
+        resObj.Set("timeout",
+                   cbpp_to_js<std::optional<std::chrono::milliseconds>>(
+                       env, cppObj.timeout));
+        // parent_span
+        // cpp_core_span
+        return resObj;
+    }
+};
+
+template <>
+struct js_to_cbpp_t<couchbase::core::conversational_query::chat_handle> {
+    static inline couchbase::core::conversational_query::chat_handle
+    from_js(Napi::Value jsVal)
+    {
+        auto jsObj = jsVal.ToObject();
+        couchbase::core::conversational_query::chat_handle cppObj;
+        js_to_cbpp<std::string>(cppObj.chat_id, jsObj.Get("chat_id"));
+        js_to_cbpp<std::optional<std::string>>(cppObj.owner,
+                                               jsObj.Get("owner"));
+        return cppObj;
+    }
+    static inline Napi::Value
+    to_js(Napi::Env env,
+          const couchbase::core::conversational_query::chat_handle &cppObj)
+    {
+        auto resObj = Napi::Object::New(env);
+        resObj.Set("chat_id", cbpp_to_js<std::string>(env, cppObj.chat_id));
+        resObj.Set("owner",
+                   cbpp_to_js<std::optional<std::string>>(env, cppObj.owner));
+        return resObj;
+    }
+};
+
+template <>
+struct js_to_cbpp_t<couchbase::core::conversational_query::one_shot_request> {
+    static inline couchbase::core::conversational_query::one_shot_request
+    from_js(Napi::Value jsVal)
+    {
+        auto jsObj = jsVal.ToObject();
+        couchbase::core::conversational_query::one_shot_request cppObj;
+        js_to_cbpp<std::string>(cppObj.prompt, jsObj.Get("prompt"));
+        js_to_cbpp<
+            std::vector<couchbase::core::conversational_query::keyspace>>(
+            cppObj.keyspaces, jsObj.Get("keyspaces"));
+        js_to_cbpp<couchbase::core::conversational_query::model_inputs>(
+            cppObj.model, jsObj.Get("model"));
+        js_to_cbpp<std::optional<std::string>>(cppObj.hint, jsObj.Get("hint"));
+        js_to_cbpp<std::optional<bool>>(cppObj.execute, jsObj.Get("execute"));
+        js_to_cbpp<
+            std::optional<couchbase::core::conversational_query::output>>(
+            cppObj.output_kind, jsObj.Get("output_kind"));
+        js_to_cbpp<std::optional<bool>>(cppObj.use_knowledge,
+                                        jsObj.Get("use_knowledge"));
+        js_to_cbpp<couchbase::core::conversational_query::query_controls>(
+            cppObj.controls, jsObj.Get("controls"));
+        return cppObj;
+    }
+    static inline Napi::Value
+    to_js(Napi::Env env,
+          const couchbase::core::conversational_query::one_shot_request &cppObj)
+    {
+        auto resObj = Napi::Object::New(env);
+        resObj.Set("prompt", cbpp_to_js<std::string>(env, cppObj.prompt));
+        resObj.Set(
+            "keyspaces",
+            cbpp_to_js<
+                std::vector<couchbase::core::conversational_query::keyspace>>(
+                env, cppObj.keyspaces));
+        resObj.Set(
+            "model",
+            cbpp_to_js<couchbase::core::conversational_query::model_inputs>(
+                env, cppObj.model));
+        resObj.Set("hint",
+                   cbpp_to_js<std::optional<std::string>>(env, cppObj.hint));
+        resObj.Set("execute",
+                   cbpp_to_js<std::optional<bool>>(env, cppObj.execute));
+        resObj.Set(
+            "output_kind",
+            cbpp_to_js<
+                std::optional<couchbase::core::conversational_query::output>>(
+                env, cppObj.output_kind));
+        resObj.Set("use_knowledge",
+                   cbpp_to_js<std::optional<bool>>(env, cppObj.use_knowledge));
+        resObj.Set(
+            "controls",
+            cbpp_to_js<couchbase::core::conversational_query::query_controls>(
+                env, cppObj.controls));
+        return resObj;
+    }
+};
+
+template <>
+struct js_to_cbpp_t<couchbase::core::conversational_query::begin_chat_request> {
+    static inline couchbase::core::conversational_query::begin_chat_request
+    from_js(Napi::Value jsVal)
+    {
+        auto jsObj = jsVal.ToObject();
+        couchbase::core::conversational_query::begin_chat_request cppObj;
+        js_to_cbpp<
+            std::vector<couchbase::core::conversational_query::keyspace>>(
+            cppObj.keyspaces, jsObj.Get("keyspaces"));
+        js_to_cbpp<std::optional<std::chrono::milliseconds>>(
+            cppObj.inactivity_timeout, jsObj.Get("inactivity_timeout"));
+        js_to_cbpp<std::optional<bool>>(cppObj.use_knowledge,
+                                        jsObj.Get("use_knowledge"));
+        js_to_cbpp<couchbase::core::conversational_query::lifecycle_controls>(
+            cppObj.controls, jsObj.Get("controls"));
+        return cppObj;
+    }
+    static inline Napi::Value to_js(
+        Napi::Env env,
+        const couchbase::core::conversational_query::begin_chat_request &cppObj)
+    {
+        auto resObj = Napi::Object::New(env);
+        resObj.Set(
+            "keyspaces",
+            cbpp_to_js<
+                std::vector<couchbase::core::conversational_query::keyspace>>(
+                env, cppObj.keyspaces));
+        resObj.Set("inactivity_timeout",
+                   cbpp_to_js<std::optional<std::chrono::milliseconds>>(
+                       env, cppObj.inactivity_timeout));
+        resObj.Set("use_knowledge",
+                   cbpp_to_js<std::optional<bool>>(env, cppObj.use_knowledge));
+        resObj.Set(
+            "controls",
+            cbpp_to_js<
+                couchbase::core::conversational_query::lifecycle_controls>(
+                env, cppObj.controls));
+        return resObj;
+    }
+};
+
+template <>
+struct js_to_cbpp_t<couchbase::core::conversational_query::ask_request> {
+    static inline couchbase::core::conversational_query::ask_request
+    from_js(Napi::Value jsVal)
+    {
+        auto jsObj = jsVal.ToObject();
+        couchbase::core::conversational_query::ask_request cppObj;
+        js_to_cbpp<couchbase::core::conversational_query::chat_handle>(
+            cppObj.handle, jsObj.Get("handle"));
+        js_to_cbpp<couchbase::core::conversational_query::model_inputs>(
+            cppObj.model, jsObj.Get("model"));
+        js_to_cbpp<std::string>(cppObj.prompt, jsObj.Get("prompt"));
+        js_to_cbpp<std::optional<std::string>>(cppObj.hint, jsObj.Get("hint"));
+        js_to_cbpp<std::optional<bool>>(cppObj.execute, jsObj.Get("execute"));
+        js_to_cbpp<
+            std::optional<couchbase::core::conversational_query::output>>(
+            cppObj.output_kind, jsObj.Get("output_kind"));
+        js_to_cbpp<couchbase::core::conversational_query::query_controls>(
+            cppObj.controls, jsObj.Get("controls"));
+        return cppObj;
+    }
+    static inline Napi::Value
+    to_js(Napi::Env env,
+          const couchbase::core::conversational_query::ask_request &cppObj)
+    {
+        auto resObj = Napi::Object::New(env);
+        resObj.Set(
+            "handle",
+            cbpp_to_js<couchbase::core::conversational_query::chat_handle>(
+                env, cppObj.handle));
+        resObj.Set(
+            "model",
+            cbpp_to_js<couchbase::core::conversational_query::model_inputs>(
+                env, cppObj.model));
+        resObj.Set("prompt", cbpp_to_js<std::string>(env, cppObj.prompt));
+        resObj.Set("hint",
+                   cbpp_to_js<std::optional<std::string>>(env, cppObj.hint));
+        resObj.Set("execute",
+                   cbpp_to_js<std::optional<bool>>(env, cppObj.execute));
+        resObj.Set(
+            "output_kind",
+            cbpp_to_js<
+                std::optional<couchbase::core::conversational_query::output>>(
+                env, cppObj.output_kind));
+        resObj.Set(
+            "controls",
+            cbpp_to_js<couchbase::core::conversational_query::query_controls>(
+                env, cppObj.controls));
+        return resObj;
+    }
+};
+
+template <>
+struct js_to_cbpp_t<couchbase::core::conversational_query::pause_request> {
+    static inline couchbase::core::conversational_query::pause_request
+    from_js(Napi::Value jsVal)
+    {
+        auto jsObj = jsVal.ToObject();
+        couchbase::core::conversational_query::pause_request cppObj;
+        js_to_cbpp<couchbase::core::conversational_query::chat_handle>(
+            cppObj.handle, jsObj.Get("handle"));
+        js_to_cbpp<couchbase::core::conversational_query::model_inputs>(
+            cppObj.model, jsObj.Get("model"));
+        js_to_cbpp<std::optional<bool>>(cppObj.summarize,
+                                        jsObj.Get("summarize"));
+        js_to_cbpp<couchbase::core::conversational_query::lifecycle_controls>(
+            cppObj.controls, jsObj.Get("controls"));
+        return cppObj;
+    }
+    static inline Napi::Value
+    to_js(Napi::Env env,
+          const couchbase::core::conversational_query::pause_request &cppObj)
+    {
+        auto resObj = Napi::Object::New(env);
+        resObj.Set(
+            "handle",
+            cbpp_to_js<couchbase::core::conversational_query::chat_handle>(
+                env, cppObj.handle));
+        resObj.Set(
+            "model",
+            cbpp_to_js<couchbase::core::conversational_query::model_inputs>(
+                env, cppObj.model));
+        resObj.Set("summarize",
+                   cbpp_to_js<std::optional<bool>>(env, cppObj.summarize));
+        resObj.Set(
+            "controls",
+            cbpp_to_js<
+                couchbase::core::conversational_query::lifecycle_controls>(
+                env, cppObj.controls));
+        return resObj;
+    }
+};
+
+template <>
+struct js_to_cbpp_t<couchbase::core::conversational_query::resume_request> {
+    static inline couchbase::core::conversational_query::resume_request
+    from_js(Napi::Value jsVal)
+    {
+        auto jsObj = jsVal.ToObject();
+        couchbase::core::conversational_query::resume_request cppObj;
+        js_to_cbpp<couchbase::core::conversational_query::chat_handle>(
+            cppObj.handle, jsObj.Get("handle"));
+        js_to_cbpp<couchbase::core::conversational_query::lifecycle_controls>(
+            cppObj.controls, jsObj.Get("controls"));
+        return cppObj;
+    }
+    static inline Napi::Value
+    to_js(Napi::Env env,
+          const couchbase::core::conversational_query::resume_request &cppObj)
+    {
+        auto resObj = Napi::Object::New(env);
+        resObj.Set(
+            "handle",
+            cbpp_to_js<couchbase::core::conversational_query::chat_handle>(
+                env, cppObj.handle));
+        resObj.Set(
+            "controls",
+            cbpp_to_js<
+                couchbase::core::conversational_query::lifecycle_controls>(
+                env, cppObj.controls));
+        return resObj;
+    }
+};
+
+template <>
+struct js_to_cbpp_t<couchbase::core::conversational_query::end_request> {
+    static inline couchbase::core::conversational_query::end_request
+    from_js(Napi::Value jsVal)
+    {
+        auto jsObj = jsVal.ToObject();
+        couchbase::core::conversational_query::end_request cppObj;
+        js_to_cbpp<couchbase::core::conversational_query::chat_handle>(
+            cppObj.handle, jsObj.Get("handle"));
+        js_to_cbpp<couchbase::core::conversational_query::lifecycle_controls>(
+            cppObj.controls, jsObj.Get("controls"));
+        return cppObj;
+    }
+    static inline Napi::Value
+    to_js(Napi::Env env,
+          const couchbase::core::conversational_query::end_request &cppObj)
+    {
+        auto resObj = Napi::Object::New(env);
+        resObj.Set(
+            "handle",
+            cbpp_to_js<couchbase::core::conversational_query::chat_handle>(
+                env, cppObj.handle));
+        resObj.Set(
+            "controls",
+            cbpp_to_js<
+                couchbase::core::conversational_query::lifecycle_controls>(
+                env, cppObj.controls));
+        return resObj;
+    }
+};
+
+template <>
+struct js_to_cbpp_t<couchbase::core::conversational_query::token_usage> {
+    static inline couchbase::core::conversational_query::token_usage
+    from_js(Napi::Value jsVal)
+    {
+        auto jsObj = jsVal.ToObject();
+        couchbase::core::conversational_query::token_usage cppObj;
+        js_to_cbpp<std::optional<std::uint64_t>>(cppObj.prompt_tokens,
+                                                 jsObj.Get("prompt_tokens"));
+        js_to_cbpp<std::optional<std::uint64_t>>(
+            cppObj.completion_tokens, jsObj.Get("completion_tokens"));
+        js_to_cbpp<std::optional<std::uint64_t>>(cppObj.total_tokens,
+                                                 jsObj.Get("total_tokens"));
+        return cppObj;
+    }
+    static inline Napi::Value
+    to_js(Napi::Env env,
+          const couchbase::core::conversational_query::token_usage &cppObj)
+    {
+        auto resObj = Napi::Object::New(env);
+        resObj.Set("prompt_tokens", cbpp_to_js<std::optional<std::uint64_t>>(
+                                        env, cppObj.prompt_tokens));
+        resObj.Set("completion_tokens",
+                   cbpp_to_js<std::optional<std::uint64_t>>(
+                       env, cppObj.completion_tokens));
+        resObj.Set("total_tokens", cbpp_to_js<std::optional<std::uint64_t>>(
+                                       env, cppObj.total_tokens));
+        return resObj;
+    }
+};
+
+template <>
+struct js_to_cbpp_t<couchbase::core::conversational_query::response_fields> {
+    static inline couchbase::core::conversational_query::response_fields
+    from_js(Napi::Value jsVal)
+    {
+        auto jsObj = jsVal.ToObject();
+        couchbase::core::conversational_query::response_fields cppObj;
+        js_to_cbpp<std::optional<std::string>>(
+            cppObj.generated_statement, jsObj.Get("generated_statement"));
+        js_to_cbpp<
+            std::optional<couchbase::core::conversational_query::token_usage>>(
+            cppObj.request_tokens, jsObj.Get("request_tokens"));
+        js_to_cbpp<
+            std::optional<couchbase::core::conversational_query::token_usage>>(
+            cppObj.chat_tokens, jsObj.Get("chat_tokens"));
+        js_to_cbpp<std::optional<std::string>>(cppObj.chat_id,
+                                               jsObj.Get("chat_id"));
+        js_to_cbpp<std::optional<std::chrono::nanoseconds>>(
+            cppObj.natural_language_processing_time,
+            jsObj.Get("natural_language_processing_time"));
+        js_to_cbpp<std::optional<bool>>(
+            cppObj.generated_statement_executed,
+            jsObj.Get("generated_statement_executed"));
+        return cppObj;
+    }
+    static inline Napi::Value
+    to_js(Napi::Env env,
+          const couchbase::core::conversational_query::response_fields &cppObj)
+    {
+        auto resObj = Napi::Object::New(env);
+        resObj.Set("generated_statement",
+                   cbpp_to_js<std::optional<std::string>>(
+                       env, cppObj.generated_statement));
+        resObj.Set("request_tokens",
+                   cbpp_to_js<std::optional<
+                       couchbase::core::conversational_query::token_usage>>(
+                       env, cppObj.request_tokens));
+        resObj.Set("chat_tokens",
+                   cbpp_to_js<std::optional<
+                       couchbase::core::conversational_query::token_usage>>(
+                       env, cppObj.chat_tokens));
+        resObj.Set("chat_id",
+                   cbpp_to_js<std::optional<std::string>>(env, cppObj.chat_id));
+        resObj.Set("natural_language_processing_time",
+                   cbpp_to_js<std::optional<std::chrono::nanoseconds>>(
+                       env, cppObj.natural_language_processing_time));
+        resObj.Set("generated_statement_executed",
+                   cbpp_to_js<std::optional<bool>>(
+                       env, cppObj.generated_statement_executed));
+        return resObj;
+    }
+};
+
+template <>
+struct js_to_cbpp_t<couchbase::core::conversational_query::lifecycle_result> {
+    static inline couchbase::core::conversational_query::lifecycle_result
+    from_js(Napi::Value jsVal)
+    {
+        auto jsObj = jsVal.ToObject();
+        couchbase::core::conversational_query::lifecycle_result cppObj;
+        js_to_cbpp<couchbase::core::conversational_query::chat_handle>(
+            cppObj.next_handle, jsObj.Get("next_handle"));
+        js_to_cbpp<
+            couchbase::core::operations::query_response::query_meta_data>(
+            cppObj.meta, jsObj.Get("meta"));
+        js_to_cbpp<couchbase::core::conversational_query::response_fields>(
+            cppObj.fields, jsObj.Get("fields"));
+        // ctx
+        return cppObj;
+    }
+    static inline Napi::Value
+    to_js(Napi::Env env,
+          const couchbase::core::conversational_query::lifecycle_result &cppObj)
+    {
+        auto resObj = Napi::Object::New(env);
+        resObj.Set(
+            "next_handle",
+            cbpp_to_js<couchbase::core::conversational_query::chat_handle>(
+                env, cppObj.next_handle));
+        resObj.Set(
+            "meta",
+            cbpp_to_js<
+                couchbase::core::operations::query_response::query_meta_data>(
+                env, cppObj.meta));
+        resObj.Set(
+            "fields",
+            cbpp_to_js<couchbase::core::conversational_query::response_fields>(
+                env, cppObj.fields));
+        // ctx
         return resObj;
     }
 };

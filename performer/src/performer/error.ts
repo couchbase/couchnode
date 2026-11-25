@@ -154,6 +154,8 @@ export class SdkError {
         return CouchbaseExceptionTypePb.SDK_PREPARED_STATEMENT_FAILURE_EXCEPTION;
       case "DmlFailureError":
         return CouchbaseExceptionTypePb.SDK_DML_FAILURE_EXCEPTION;
+      case "ConversationalChatCurrentlyUnavailableError":
+        return CouchbaseExceptionTypePb.SDK_CHAT_CURRENTLY_UNAVAILABLE_EXCEPTION;
       case "CompilationFailureError":
         return CouchbaseExceptionTypePb.SDK_COMPILATION_FAILURE_EXCEPTION;
       case "JobQueueFullError":

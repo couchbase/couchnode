@@ -24,6 +24,7 @@ public:
     Napi::FunctionReference _transactionCtor;
     Napi::FunctionReference _scanIteratorCtor;
     Napi::FunctionReference _queryStreamIteratorCtor;
+    Napi::FunctionReference _conversationalStreamIteratorCtor;
 };
 
 } // namespace couchnode
