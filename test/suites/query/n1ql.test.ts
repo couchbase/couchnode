@@ -1,6 +1,7 @@
 import { describe, expect } from 'vitest'
 
 import type { Cluster } from '../../../lib/cluster'
+import type { QueryErrorContext } from '../../../lib/errorcontexts'
 import {
   AmbiguousTimeoutError,
   IndexExistsError,
@@ -17,9 +18,13 @@ import type {
 import { QueryProfileMode, QueryStatus } from '../../../lib/querytypes'
 import type { StreamableRowPromise } from '../../../lib/streamablepromises'
 import { AssertCtx, withCtx } from '../../asserts/ctx'
-import { expectThrows } from '../../asserts/errors'
+import {
+  expectCouchbaseError,
+  expectErrorContext,
+  expectThrows,
+} from '../../asserts/errors'
 import { assertRowCount } from '../../asserts/rows'
-import { ServerFeature } from '../../infra/capabilities'
+import { isClassic, ServerFeature } from '../../infra/capabilities'
 import { DocBatch } from '../../infra/data/loader'
 import { TestEnv } from '../../infra/env'
 import { CollectionLease } from '../../infra/leases/collection-lease'
@@ -1544,6 +1549,34 @@ defineSuite('N1QL', { features: [ServerFeature.Query] }, ({ test }) => {
           }
         )
         expect(events).toStrictEqual(['row', boom, 'end'])
+      })
+    }
+  })
+
+  // An unknown scan_consistency gets an unmapped HTTP 400 (code 1030).
+  // adhoc: true takes the core's streaming path, adhoc: false the buffered one.
+  describe('#query - HTTP 400', () => {
+    for (const adhoc of [true, false]) {
+      test(`should raise InvalidArgumentError for an unmapped HTTP 400 (adhoc: ${adhoc})`, async ({
+        cluster,
+        env,
+        skip,
+      }) => {
+        if (!isClassic(env.capabilities)) {
+          skip()
+        }
+        const err = await expectCouchbaseError(
+          () =>
+            cluster.query('SELECT RAW 1', {
+              adhoc,
+              raw: { scan_consistency: 'not_a_scan_consistency' },
+            }),
+          InvalidArgumentError
+        )
+        expectErrorContext(err, { http_response_code: 400 })
+        expect((err.context as QueryErrorContext).http_response_body).toContain(
+          '1030'
+        )
       })
     }
   })

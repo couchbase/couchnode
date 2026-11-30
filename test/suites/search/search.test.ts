@@ -15,9 +15,13 @@ import { HighlightStyle, SearchRequest } from '../../../lib/searchtypes'
 import type { SearchQueryOptions, SearchResult } from '../../../lib/searchtypes'
 import { VectorQuery, VectorSearch } from '../../../lib/vectorsearch'
 import { AssertCtx, withCtx } from '../../asserts/ctx'
-import { expectThrows } from '../../asserts/errors'
+import {
+  expectCouchbaseError,
+  expectErrorContext,
+  expectThrows,
+} from '../../asserts/errors'
 import { assertRowCount, assertRowsAtLeast } from '../../asserts/rows'
-import { ServerFeature } from '../../infra/capabilities'
+import { isClassic, ServerFeature } from '../../infra/capabilities'
 import { DocBatch } from '../../infra/data/loader'
 import { TestEnv } from '../../infra/env'
 import { CollectionLease } from '../../infra/leases/collection-lease'
@@ -358,6 +362,26 @@ async function runDisableScoring(
   )
 }
 
+async function runUnmappedHttp400(
+  env: TestEnv,
+  target: SearchTarget,
+  lease: CollectionLease,
+  suite: string
+): Promise<void> {
+  const name = indexNameFor(env, suite, 's_')
+  // shouldMin above the clause count gets an unmapped HTTP 400.
+  const query = SearchQuery.boolean()
+    .should(SearchQuery.disjuncts(SearchQuery.match('michael').field('name')))
+    .shouldMin(2)
+  const c = env.ctx(searchCtx(lease, 'search', 'shouldMin above clauses'))
+  const err = await expectCouchbaseError(
+    () => target.query(name, query, {}),
+    InvalidArgumentError,
+    c
+  )
+  expectErrorContext(err, { http_response_code: 400 }, c)
+}
+
 async function runDropIndex(
   env: TestEnv,
   target: SearchTarget,
@@ -469,6 +493,17 @@ for (const { name, features, target } of TARGETS) {
           name,
           signal
         )
+      })
+
+      test('should raise InvalidArgumentError for an unmapped HTTP 400', async ({
+        collectionLease,
+        env,
+        skip,
+      }) => {
+        if (!isClassic(env.capabilities)) {
+          skip()
+        }
+        await runUnmappedHttp400(env, target(env), collectionLease, name)
       })
 
       test('should successfully drop an index', async ({ env }) => {
