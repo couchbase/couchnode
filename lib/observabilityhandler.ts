@@ -556,6 +556,7 @@ export function isNoopObservabilityInstruments(
 export class ObservableRequestHandler {
   private _opType: OpType
   private _requestHasEnded: boolean
+  private _meterHasEnded: boolean
   private readonly _observabilityInstruments: ObservabilityInstruments
   private readonly _tracerImpl: TracerImpl
   private readonly _meterImpl: MeterImpl
@@ -567,6 +568,7 @@ export class ObservableRequestHandler {
   ) {
     this._opType = opType
     this._requestHasEnded = false
+    this._meterHasEnded = false
     this._observabilityInstruments = observabilityInstruments
     const startTime = timeInputToHiResTime()
     if (
@@ -661,7 +663,22 @@ export class ObservableRequestHandler {
     }
     this._requestHasEnded = true
     this._tracerImpl.end()
-    this._meterImpl.processEnd(this.clusterName, this.clusterUUID)
+    this.endMeter()
+  }
+
+  /**
+   * Records the operation's duration now, for a request whose span ends
+   * later, as a range scan's waits for its partition spans. A later end or
+   * endWithError then ends only the span.
+   *
+   * @internal
+   */
+  endMeter(error?: any): void {
+    if (this._meterHasEnded) {
+      return
+    }
+    this._meterHasEnded = true
+    this._meterImpl.processEnd(this.clusterName, this.clusterUUID, error)
   }
 
   /**
@@ -676,7 +693,7 @@ export class ObservableRequestHandler {
     }
     this._requestHasEnded = true
     this._tracerImpl.endWithError(error)
-    this._meterImpl.processEnd(this.clusterName, this.clusterUUID, error)
+    this.endMeter(error)
   }
 
   /**

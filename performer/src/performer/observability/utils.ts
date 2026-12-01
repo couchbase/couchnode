@@ -20,6 +20,7 @@ import {
   QueryOptions,
   RemoveOptions,
   ReplaceOptions,
+  ScanOptions,
   SearchQueryOptions,
   TouchOptions,
   UnlockOptions,
@@ -73,6 +74,7 @@ import {
   LookupInOptions as LookupInOptionsPb,
 } from "../../proto/sdk.kv.lookup_in_pb";
 import { MutateInOptions as MutateInOptionsPb } from "../../proto/sdk.kv.mutate_in_pb";
+import { ScanOptions as ScanOptionsPb } from "../../proto/sdk.kv.rangescan.top_level_pb";
 
 import {
   ExistsOptions as ExistsOptionsPb,
@@ -160,6 +162,7 @@ export type CommandOptions =
   | QueryOptions
   | RemoveOptions
   | ReplaceOptions
+  | ScanOptions
   | SearchQueryOptions
   | TouchOptions
   | UnlockOptions
@@ -219,6 +222,7 @@ export type CommandOptionsPb =
   | QueryOptionsPb
   | ReplaceOptionsPb
   | RemoveOptionsPb
+  | ScanOptionsPb
   | SearchOptionsPb
   | TouchOptionsPb
   | UnlockOptionsPb

@@ -15,6 +15,7 @@
 #include <core/query_stream.hxx>
 #include <core/range_scan_orchestrator.hxx>
 #include <core/utils/connection_string.hxx>
+#include <random>
 #include <type_traits>
 
 namespace couchnode
@@ -606,9 +607,7 @@ Napi::Value Connection::jsScan(const Napi::CallbackInfo &info)
         return resObj;
     }
 
-    std::variant<std::monostate, couchbase::core::range_scan,
-                 couchbase::core::prefix_scan, couchbase::core::sampling_scan>
-        scanType;
+    RangeScanType scanType;
     if (scanTypeName.compare("range_scan") == 0) {
         scanType = js_to_cbpp<couchbase::core::range_scan>(info[4]);
     } else if (scanTypeName.compare("sampling_scan") == 0) {
@@ -616,19 +615,42 @@ Napi::Value Connection::jsScan(const Napi::CallbackInfo &info)
     } else {
         scanType = js_to_cbpp<couchbase::core::prefix_scan>(info[4]);
     }
+    // One seed for every partition, chosen here as the C++ SDK does, so the
+    // span can record it. Masked to 53 bits so the span attribute, a JS
+    // number, holds it exactly (Number.MAX_SAFE_INTEGER).
+    if (auto *sampling = std::get_if<couchbase::core::sampling_scan>(&scanType);
+        sampling != nullptr && !sampling->seed.has_value()) {
+        constexpr std::uint64_t maxSafeInteger = (1ULL << 53) - 1;
+        sampling->seed =
+            std::mt19937_64{std::random_device{}()}() & maxSafeInteger;
+    }
+
+    // The SDK passes a callback when the scan is traced.
+    std::shared_ptr<couchbase::core::range_scan_span_tracker> spanTracker;
+    if (wrapper_span && info.Length() > 6 && info[6].IsFunction()) {
+        spanTracker = createRangeScanSpanTracker(
+            env, wrapper_span, scanType, options.ids_only,
+            vbucket_map.value().size(), this->getClusterLabels(),
+            info[6].As<Napi::Function>());
+        options.tracer = this->_instance->_cluster.tracer();
+        options.span_tracker = spanTracker;
+    }
 
     auto orchestrator = couchbase::core::range_scan_orchestrator(
         this->_instance->_io, agent.value(), vbucket_map.value(), scopeName,
         collectionName, scanType, options);
     auto scanResult = orchestrator.scan();
     if (!scanResult.has_value()) {
+        // The SDK ends the span itself. The tracker, dropped unfinished, then
+        // calls the span callback with request_canceled, which the SDK
+        // ignores for an ended span.
         resObj.Set("cppErr", cbpp_to_js(env, scanResult.error()));
         resObj.Set("result", env.Null());
         return resObj;
     }
 
-    auto ext = Napi::External<couchbase::core::scan_result>::New(
-        env, &scanResult.value());
+    ScanPayload payload{std::move(scanResult.value()), std::move(spanTracker)};
+    auto ext = Napi::External<ScanPayload>::New(env, &payload);
     auto scanIterator = ScanIterator::constructor(info.Env()).New({ext});
     resObj.Set("cppErr", env.Null());
     resObj.Set("result", scanIterator);

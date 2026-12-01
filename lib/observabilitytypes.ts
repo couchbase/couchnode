@@ -76,6 +76,7 @@ export enum KeyValueOp {
   LookupInReplica = 'lookup_in_replica', // this is only for the C++ core replica ops
   MutateIn = 'mutate_in',
   Prepend = 'prepend',
+  RangeScan = 'range_scan',
   RangeScanCancel = 'range_scan_cancel',
   RangeScanContinue = 'range_scan_continue',
   RangeScanCreate = 'range_scan_create',

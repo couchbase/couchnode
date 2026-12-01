@@ -1837,7 +1837,11 @@ export class SdkKeyValueCommandBuilder {
           streamType: StreamTypePb.STREAM_KV_RANGE_SCAN,
         },
         initiated,
-        SdkCommandKeyValueOptions.toSdkRangeScanOptions(cmd.getOptions()),
+        maybeAddParentSpan(
+          SdkCommandKeyValueOptions.toSdkRangeScanOptions(cmd.getOptions()),
+          cmd.getOptions(),
+          spanOwner,
+        ),
       );
       // [end]
     } else if (command.hasRemove()) {

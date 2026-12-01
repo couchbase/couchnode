@@ -83,6 +83,8 @@ export function createTracerProvider(
 
   const spanProcessor = tracingConfig.getBatching()
     ? new BatchSpanProcessor(exporter, {
+        // One range scan ends about three spans per vBucket at once, past the default queue of 2048.
+        maxQueueSize: 8192,
         scheduledDelayMillis: tracingConfig.getExportEveryMillis(),
       })
     : new SimpleSpanProcessor(exporter);

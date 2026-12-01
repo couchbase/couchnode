@@ -71,6 +71,24 @@ const IGNORED_PARENT_SPAN_VALUES = new Set<string>(
   Object.values(IgnoredParentSpan)
 )
 
+/**
+ * RFC 73 removed threshold logging for range scans, so no span of a scan is
+ * ever reported.
+ *
+ * @internal
+ */
+enum IgnoredRangeScanSpan {
+  RangeScan = 'range_scan',
+  RangeScanPartition = 'range_scan_partition',
+  RangeScanCreate = 'range_scan_create',
+  RangeScanContinue = 'range_scan_continue',
+  RangeScanCancel = 'range_scan_cancel',
+}
+
+const IGNORED_RANGE_SCAN_SPAN_VALUES = new Set<string>(
+  Object.values(IgnoredRangeScanSpan)
+)
+
 class ThresholdLoggingSpanSnapshot {
   readonly name: string
   readonly serviceType: ServiceType | undefined
@@ -628,6 +646,10 @@ export class ThresholdLoggingSpan implements RequestSpan {
     this._totalDuration = hiResTimeToMicros(
       getHiResTimeDelta(this._startTime, this._endTime)
     )
+
+    if (IGNORED_RANGE_SCAN_SPAN_VALUES.has(this._name)) {
+      return
+    }
 
     this._snapshot = new ThresholdLoggingSpanSnapshot(this)
 

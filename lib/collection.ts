@@ -33,6 +33,8 @@ import binding, {
   CppImplSubdocCommand,
   CppScanIterator,
   CppRangeScanOrchestratorOptions,
+  CppError,
+  CppWrapperSdkSpan,
 } from './binding'
 import {
   durabilityToCpp,
@@ -90,6 +92,7 @@ import {
   StreamableScanPromise,
 } from './streamablepromises'
 import { RequestSpan } from './tracing'
+import { ThresholdLoggingTracer } from './thresholdlogging'
 import { Transcoder } from './transcoders'
 import {
   parseExpiry,
@@ -101,6 +104,20 @@ import {
   optionsOf,
   runOnBackend,
 } from './utilities'
+
+/**
+ * The RFC 73 attributes the binding sets on a range scan's span. The core
+ * passes none of them to its children.
+ */
+const RANGE_SCAN_SPAN_ATTRIBUTES = [
+  'scan_type',
+  'from_term',
+  'to_term',
+  'without_content',
+  'limit',
+  'seed',
+  'num_partitions',
+] as const
 
 /**
  * @category Key-Value
@@ -763,6 +780,11 @@ export interface ScanOptions {
    * Specifies the number of vBuckets which the client should scan in parallel.
    */
   concurrency?: number
+
+  /**
+   * Specifies the parent span for this specific operation.
+   */
+  parentSpan?: RequestSpan
 }
 
 /**
@@ -2260,17 +2282,20 @@ export class Collection {
   _continueScan(
     iterator: CppScanIterator,
     transcoder: Transcoder,
-    emitter: StreamableScanPromise<ScanResult[], ScanResult>
+    emitter: StreamableScanPromise<ScanResult[], ScanResult>,
+    endScan: (err?: Error) => void
   ): void {
     iterator.next((cppErr, resp) => {
       const err = errorFromCpp(cppErr)
       if (err) {
+        endScan(err)
         emitter.emit('error', err)
         emitter.emit('end')
         return
       }
 
       if (typeof resp === 'undefined') {
+        endScan()
         emitter.emit('end')
         return
       }
@@ -2285,6 +2310,7 @@ export class Collection {
           resp.body.flags,
           (err, content) => {
             if (err) {
+              endScan(err)
               emitter.emit('error', err)
               emitter.emit('end')
               return
@@ -2314,7 +2340,7 @@ export class Collection {
         iterator.cancel()
       }
 
-      this._continueScan(iterator, transcoder, emitter)
+      this._continueScan(iterator, transcoder, emitter, endScan)
       return
     })
   }
@@ -2326,6 +2352,7 @@ export class Collection {
     scanType: RangeScan | SamplingScan | PrefixScan,
     options: CppRangeScanOrchestratorOptions,
     transcoder: Transcoder,
+    obsReqHandler: ObservableRequestHandler | null,
     callback?: NodeCallback<ScanResult[]>
   ): StreamableScanPromise<ScanResult[], ScanResult> {
     const bucketName = this._scope.bucket.name
@@ -2333,25 +2360,105 @@ export class Collection {
     const collectionName = this._name
 
     return PromiseHelper.wrapAsync(() => {
-      const { cppErr, result } = this._conn.scan(
-        bucketName,
-        scopeName,
-        collectionName,
-        scanType.getScanType(),
-        scanTypeToCpp(scanType),
-        options
-      )
+      // The binding traces the scan only when it has a span to put the
+      // core's spans under. The span then ends from the binding, once the
+      // scan's last partition span has closed, which can be after its last
+      // item. Not under the threshold tracer: RFC 73 excludes range scans
+      // from threshold logging.
+      const traced =
+        !!obsReqHandler?.wrapperSpanName &&
+        !(
+          this.observabilityInstruments.tracer instanceof ThresholdLoggingTracer
+        )
+      let scanError: Error | undefined
+      let spanCallback:
+        | ((cppErr: CppError | null, coreSpan?: CppWrapperSdkSpan) => void)
+        | undefined
+      if (obsReqHandler) {
+        obsReqHandler.setRequestKeyValueAttributes({
+          bucket: bucketName,
+          scope: scopeName,
+          collection: collectionName,
+        })
+        if (traced) {
+          options.wrapper_span_name = obsReqHandler.wrapperSpanName
+          spanCallback = (cppErr, coreSpan) => {
+            // A scan that failed to start was ended here when it failed.
+            if (obsReqHandler.requestHasEnded) {
+              return
+            }
+            // The binding dropped the scan unfinished, as on shutdown.
+            if (cppErr || !coreSpan) {
+              obsReqHandler.endWithError(scanError ?? errorFromCpp(cppErr))
+              return
+            }
+            const wrappedSpan = obsReqHandler.wrappedSpan
+            if (wrappedSpan) {
+              for (const name of RANGE_SCAN_SPAN_ATTRIBUTES) {
+                const value = coreSpan.attributes[name]
+                if (typeof value !== 'undefined') {
+                  wrappedSpan.setAttribute(name, value)
+                }
+              }
+            }
+            obsReqHandler.processCoreSpan(coreSpan)
+            if (scanError) {
+              obsReqHandler.endWithError(scanError)
+            } else {
+              obsReqHandler.end()
+            }
+          }
+        }
+      }
 
-      const err = errorFromCpp(cppErr)
-      if (err) {
-        throw err
+      let iterator: CppScanIterator
+      try {
+        const { cppErr, result } = this._conn.scan(
+          bucketName,
+          scopeName,
+          collectionName,
+          scanType.getScanType(),
+          scanTypeToCpp(scanType),
+          options,
+          spanCallback
+        )
+
+        const err = errorFromCpp(cppErr)
+        if (err) {
+          throw err
+        }
+        iterator = result
+      } catch (e) {
+        obsReqHandler?.endWithError(e)
+        throw e
+      }
+
+      // Records the meter now, and for a traced scan tells the binding to end
+      // the span. Called once, before the stream emits its end.
+      let scanEnded = false
+      const endScan = (err?: Error) => {
+        if (scanEnded || !obsReqHandler) {
+          return
+        }
+        scanEnded = true
+        if (!traced) {
+          if (err) {
+            obsReqHandler.endWithError(err)
+          } else {
+            obsReqHandler.end()
+          }
+          return
+        }
+        scanError = err
+        obsReqHandler.endMeter(err)
+        iterator.endSpan()
       }
 
       const emitter = new StreamableScanPromise<ScanResult[], ScanResult>(
         (results: ScanResult[]) => results
       )
 
-      this._continueScan(result, transcoder, emitter)
+      this._continueScan(iterator, transcoder, emitter, endScan)
 
       return emitter
     }, callback)
@@ -2417,7 +2524,7 @@ export class Collection {
       return this._onBackend(null, () => backend.kv.scan(req), callback)
     }
 
-    const orchestratorOptions = {
+    const orchestratorOptions: CppRangeScanOrchestratorOptions = {
       ids_only: idsOnly,
       consistent_with: mutationStateToCpp(options.consistentWith),
       batch_item_limit: batchItemLimit,
@@ -2426,7 +2533,13 @@ export class Collection {
       timeout: timeout,
     }
 
-    return this._doScan(scanType, orchestratorOptions, transcoder, callback)
+    return this._doScan(
+      scanType,
+      orchestratorOptions,
+      transcoder,
+      this._requestHandler(KeyValueOp.RangeScan, options),
+      callback
+    )
   }
 
   /**

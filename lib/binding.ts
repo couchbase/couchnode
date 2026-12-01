@@ -81,6 +81,12 @@ export interface CppScanIterator {
     ) => void
   ): void
   cancel(): boolean
+  /**
+   * Tells the binding the SDK is done with the scan. A traced scan's span
+   * ends once its last partition span has closed, through the span callback
+   * passed to scan().
+   */
+  endSpan(): void
 }
 
 export interface CppQueryStreamRow {
@@ -4055,7 +4061,11 @@ export interface CppConnection extends CppConnectionAutogen {
     collection_name: string,
     scan_type_name: string,
     scan_type_value: CppRangeScan | CppSamplingScan | CppPrefixScan,
-    options: CppRangeScanOrchestratorOptions
+    options: CppRangeScanOrchestratorOptions,
+    span_callback?: (
+      err: CppError | null,
+      coreSpan: CppWrapperSdkSpan | undefined
+    ) => void
   ): { cppErr: CppError | null; result: CppScanIterator }
 
   queryStream(
