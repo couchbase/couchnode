@@ -1063,6 +1063,8 @@ export function errorFromCpp(err: CppError | null): Error | null {
       return new errs.PathTooDeepError(baseErr, context)
     case binding.errc_key_value.value_too_deep:
       return new errs.ValueTooDeepError(baseErr, context)
+    case binding.errc_key_value.document_too_deep:
+      return new errs.DocumentTooDeepError(baseErr, context)
     case binding.errc_key_value.value_invalid:
       return new errs.ValueInvalidError(baseErr, context)
     case binding.errc_key_value.document_not_json:

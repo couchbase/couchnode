@@ -723,6 +723,8 @@ void Constants::InitAutogen(Napi::Env env, Napi::Object exports)
                 {"replica_index_currently_unavailable",
                  couchbase::errc::key_value::
                      replica_index_currently_unavailable},
+                {"document_too_deep",
+                 couchbase::errc::key_value::document_too_deep},
             }));
 
     exports.Set(

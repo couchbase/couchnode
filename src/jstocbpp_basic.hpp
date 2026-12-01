@@ -177,6 +177,9 @@ struct js_to_cbpp_t<
         for (const auto &[key, value] : wrapperSpan->string_tags()) {
             jsAttributesObj.Set(key, cbpp_to_js(env, value));
         }
+        for (const auto &[key, value] : wrapperSpan->bool_tags()) {
+            jsAttributesObj.Set(key, cbpp_to_js(env, value));
+        }
         spanObj.Set("attributes", jsAttributesObj);
         spanObj.Set(
             "children",
@@ -216,6 +219,9 @@ struct js_to_cbpp_t<
             jsAttributesObj.Set(key, cbpp_to_js(env, value));
         }
         for (const auto &[key, value] : wrapperSpan->string_tags()) {
+            jsAttributesObj.Set(key, cbpp_to_js(env, value));
+        }
+        for (const auto &[key, value] : wrapperSpan->bool_tags()) {
             jsAttributesObj.Set(key, cbpp_to_js(env, value));
         }
         resObj.Set("attributes", jsAttributesObj);

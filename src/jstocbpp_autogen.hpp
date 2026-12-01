@@ -2657,6 +2657,8 @@ struct js_to_cbpp_t<
         js_to_cbpp<std::string>(cppObj.message, jsObj.Get("message"));
         js_to_cbpp<std::optional<std::uint64_t>>(cppObj.reason,
                                                  jsObj.Get("reason"));
+        js_to_cbpp<std::optional<std::string>>(cppObj.reason_message,
+                                               jsObj.Get("reason_message"));
         js_to_cbpp<std::optional<bool>>(cppObj.retry, jsObj.Get("retry"));
         return cppObj;
     }
@@ -2670,6 +2672,8 @@ struct js_to_cbpp_t<
         resObj.Set("message", cbpp_to_js<std::string>(env, cppObj.message));
         resObj.Set("reason", cbpp_to_js<std::optional<std::uint64_t>>(
                                  env, cppObj.reason));
+        resObj.Set("reason_message", cbpp_to_js<std::optional<std::string>>(
+                                         env, cppObj.reason_message));
         resObj.Set("retry", cbpp_to_js<std::optional<bool>>(env, cppObj.retry));
         return resObj;
     }
@@ -4575,6 +4579,7 @@ struct js_to_cbpp_t<couchbase::core::operations::lookup_in_request> {
             cppObj.timeout, jsObj.Get("timeout"));
         // retries
         cppObj.parent_span = wrapperSpan;
+        // specs_ordered
         return cppObj;
     }
     static inline Napi::Value
@@ -4598,6 +4603,7 @@ struct js_to_cbpp_t<couchbase::core::operations::lookup_in_request> {
                        env, cppObj.timeout));
         // retries
         // parent_span
+        // specs_ordered
         return resObj;
     }
 };
@@ -5282,6 +5288,7 @@ struct js_to_cbpp_t<couchbase::core::operations::mutate_in_request> {
         cppObj.parent_span = wrapperSpan;
         js_to_cbpp<std::optional<std::uint32_t>>(cppObj.flags,
                                                  jsObj.Get("flags"));
+        // specs_ordered
         return cppObj;
     }
     static inline Napi::Value
@@ -5319,6 +5326,7 @@ struct js_to_cbpp_t<couchbase::core::operations::mutate_in_request> {
         // parent_span
         resObj.Set("flags",
                    cbpp_to_js<std::optional<std::uint32_t>>(env, cppObj.flags));
+        // specs_ordered
         return resObj;
     }
 };
@@ -5356,6 +5364,7 @@ struct js_to_cbpp_t<
         cppObj.parent_span = wrapperSpan;
         js_to_cbpp<std::optional<std::uint32_t>>(cppObj.flags,
                                                  jsObj.Get("flags"));
+        // specs_ordered
         js_to_cbpp<couchbase::persist_to>(cppObj.persist_to,
                                           jsObj.Get("persist_to"));
         js_to_cbpp<couchbase::replicate_to>(cppObj.replicate_to,
@@ -5395,6 +5404,7 @@ struct js_to_cbpp_t<
         // parent_span
         resObj.Set("flags",
                    cbpp_to_js<std::optional<std::uint32_t>>(env, cppObj.flags));
+        // specs_ordered
         resObj.Set("persist_to",
                    cbpp_to_js<couchbase::persist_to>(env, cppObj.persist_to));
         resObj.Set("replicate_to", cbpp_to_js<couchbase::replicate_to>(
@@ -12051,8 +12061,9 @@ struct js_to_cbpp_t<couchbase::core::range_snapshot_requirements> {
 
 template <>
 struct js_to_cbpp_t<couchbase::core::range_scan_create_options> {
-    static inline couchbase::core::range_scan_create_options
-    from_js(Napi::Value jsVal)
+    static inline couchbase::core::range_scan_create_options from_js(
+        Napi::Value jsVal,
+        std::shared_ptr<couchbase::core::tracing::wrapper_sdk_span> wrapperSpan)
     {
         auto jsObj = jsVal.ToObject();
         auto scan_type_name =
@@ -12084,12 +12095,16 @@ struct js_to_cbpp_t<couchbase::core::range_scan_create_options> {
             cppObj.snapshot_requirements, jsObj.Get("snapshot_requirements"));
         js_to_cbpp<bool>(cppObj.ids_only, jsObj.Get("ids_only"));
         // retry_strategy
+        cppObj.parent_span = wrapperSpan;
         // internal
+        // cpp_core_span
         return cppObj;
     }
     static inline Napi::Value
     to_js(Napi::Env env,
-          const couchbase::core::range_scan_create_options &cppObj)
+          const couchbase::core::range_scan_create_options &cppObj,
+          std::shared_ptr<couchbase::core::tracing::wrapper_sdk_span>
+              wrapperSpan = nullptr)
     {
         auto resObj = Napi::Object::New(env);
         if (std::holds_alternative<couchbase::core::range_scan>(
@@ -12126,7 +12141,9 @@ struct js_to_cbpp_t<couchbase::core::range_scan_create_options> {
                 env, cppObj.snapshot_requirements));
         resObj.Set("ids_only", cbpp_to_js<bool>(env, cppObj.ids_only));
         // retry_strategy
+        // parent_span
         // internal
+        resObj.Set("cpp_core_span", cbpp_wrapper_span_to_js(env, wrapperSpan));
         return resObj;
     }
 };
@@ -12157,8 +12174,9 @@ struct js_to_cbpp_t<couchbase::core::range_scan_create_result> {
 
 template <>
 struct js_to_cbpp_t<couchbase::core::range_scan_continue_options> {
-    static inline couchbase::core::range_scan_continue_options
-    from_js(Napi::Value jsVal)
+    static inline couchbase::core::range_scan_continue_options from_js(
+        Napi::Value jsVal,
+        std::shared_ptr<couchbase::core::tracing::wrapper_sdk_span> wrapperSpan)
     {
         auto jsObj = jsVal.ToObject();
         couchbase::core::range_scan_continue_options cppObj;
@@ -12171,12 +12189,16 @@ struct js_to_cbpp_t<couchbase::core::range_scan_continue_options> {
         js_to_cbpp<std::chrono::milliseconds>(cppObj.batch_time_limit,
                                               jsObj.Get("batch_time_limit"));
         // retry_strategy
+        cppObj.parent_span = wrapperSpan;
         // internal
+        // cpp_core_span
         return cppObj;
     }
     static inline Napi::Value
     to_js(Napi::Env env,
-          const couchbase::core::range_scan_continue_options &cppObj)
+          const couchbase::core::range_scan_continue_options &cppObj,
+          std::shared_ptr<couchbase::core::tracing::wrapper_sdk_span>
+              wrapperSpan = nullptr)
     {
         auto resObj = Napi::Object::New(env);
         resObj.Set("batch_item_limit",
@@ -12188,7 +12210,9 @@ struct js_to_cbpp_t<couchbase::core::range_scan_continue_options> {
         resObj.Set("batch_time_limit", cbpp_to_js<std::chrono::milliseconds>(
                                            env, cppObj.batch_time_limit));
         // retry_strategy
+        // parent_span
         // internal
+        resObj.Set("cpp_core_span", cbpp_wrapper_span_to_js(env, wrapperSpan));
         return resObj;
     }
 };
@@ -12219,26 +12243,33 @@ struct js_to_cbpp_t<couchbase::core::range_scan_continue_result> {
 
 template <>
 struct js_to_cbpp_t<couchbase::core::range_scan_cancel_options> {
-    static inline couchbase::core::range_scan_cancel_options
-    from_js(Napi::Value jsVal)
+    static inline couchbase::core::range_scan_cancel_options from_js(
+        Napi::Value jsVal,
+        std::shared_ptr<couchbase::core::tracing::wrapper_sdk_span> wrapperSpan)
     {
         auto jsObj = jsVal.ToObject();
         couchbase::core::range_scan_cancel_options cppObj;
         js_to_cbpp<std::chrono::milliseconds>(cppObj.timeout,
                                               jsObj.Get("timeout"));
         // retry_strategy
+        cppObj.parent_span = wrapperSpan;
         // internal
+        // cpp_core_span
         return cppObj;
     }
     static inline Napi::Value
     to_js(Napi::Env env,
-          const couchbase::core::range_scan_cancel_options &cppObj)
+          const couchbase::core::range_scan_cancel_options &cppObj,
+          std::shared_ptr<couchbase::core::tracing::wrapper_sdk_span>
+              wrapperSpan = nullptr)
     {
         auto resObj = Napi::Object::New(env);
         resObj.Set("timeout",
                    cbpp_to_js<std::chrono::milliseconds>(env, cppObj.timeout));
         // retry_strategy
+        // parent_span
         // internal
+        resObj.Set("cpp_core_span", cbpp_wrapper_span_to_js(env, wrapperSpan));
         return resObj;
     }
 };
@@ -12357,6 +12388,8 @@ struct js_to_cbpp_t<couchbase::core::range_scan_orchestrator_options> {
         js_to_cbpp<std::chrono::milliseconds>(cppObj.timeout,
                                               jsObj.Get("timeout"));
         cppObj.parent_span = wrapperSpan;
+        // tracer
+        // span_tracker
         // cpp_core_span
         return cppObj;
     }
@@ -12381,6 +12414,8 @@ struct js_to_cbpp_t<couchbase::core::range_scan_orchestrator_options> {
         resObj.Set("timeout",
                    cbpp_to_js<std::chrono::milliseconds>(env, cppObj.timeout));
         // parent_span
+        // tracer
+        // span_tracker
         resObj.Set("cpp_core_span", cbpp_wrapper_span_to_js(env, wrapperSpan));
         return resObj;
     }

@@ -256,6 +256,9 @@ renderer:
   # Non-response types whose to_js still accepts a wrapper span.  Responses get
   # this by virtue of their name ending in "response".
   other_observable_types:
+    - couchbase::core::range_scan_create_options
+    - couchbase::core::range_scan_continue_options
+    - couchbase::core::range_scan_cancel_options
     - couchbase::core::range_scan_orchestrator_options
 
   # Fields never marshalled.  Trailing-underscore (private) fields are ignored
@@ -270,6 +273,11 @@ renderer:
     - revive_document
     - cpp_core_span
     - dispatched_to_node_id
+    # mutate_in/lookup_in: true skips the XATTR-first spec ordering, so JS must not set it.
+    - specs_ordered
+    # range_scan_orchestrator_options: shared_ptrs Node supplies from the cluster, not from JS.
+    - tracer
+    - span_tracker
 
   structs_with_allowed_private_fields:
     - couchbase::core::impl::subdoc::command

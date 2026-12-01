@@ -105,7 +105,7 @@ export interface CppEncodedValue {
 export type HiResTime = [number, number]
 
 export interface CppWrapperSdkSpan {
-  attributes: { [key: string]: number | string }
+  attributes: { [key: string]: number | string | boolean }
   children?: CppWrapperSdkChildSpan[]
 }
 
@@ -113,7 +113,7 @@ export interface CppWrapperSdkChildSpan {
   name: string
   start: HiResTime
   end: HiResTime
-  attributes: { [key: string]: number | string }
+  attributes: { [key: string]: number | string | boolean }
   children?: CppWrapperSdkChildSpan[]
 }
 
@@ -696,6 +696,7 @@ export interface CppQueryResponseQueryProblem {
   code: number
   message: string
   reason?: number
+  reason_message?: string
   retry?: boolean
 }
 export interface CppQueryResponseQueryMetaData {
@@ -1087,6 +1088,7 @@ export interface CppLookupInRequest extends CppObservableRequest {
   timeout?: CppMilliseconds
   // retries
   // parent_span
+  // specs_ordered
 }
 export interface CppDocumentViewResponse extends CppObservableResponse {
   // ctx
@@ -1238,6 +1240,7 @@ export interface CppMutateInRequest extends CppObservableRequest {
   preserve_expiry: boolean
   // parent_span
   flags?: number
+  // specs_ordered
 }
 export interface CppMutateInWithLegacyDurabilityRequest
   extends CppObservableRequest {
@@ -1256,6 +1259,7 @@ export interface CppMutateInWithLegacyDurabilityRequest
   preserve_expiry: boolean
   // parent_span
   flags?: number
+  // specs_ordered
   persist_to: CppPersistTo
   replicate_to: CppReplicateTo
 }
@@ -2424,7 +2428,7 @@ export interface CppRangeSnapshotRequirements {
   sequence_number: number
   sequence_number_exists: boolean
 }
-export interface CppRangeScanCreateOptions {
+export interface CppRangeScanCreateOptions extends CppObservableRequest {
   scope_name: string
   collection_name: string
   scan_type_name: string
@@ -2434,18 +2438,20 @@ export interface CppRangeScanCreateOptions {
   snapshot_requirements?: CppRangeSnapshotRequirements
   ids_only: boolean
   // retry_strategy
+  // parent_span
   // internal
 }
 export interface CppRangeScanCreateResult {
   scan_uuid: Buffer
   ids_only: boolean
 }
-export interface CppRangeScanContinueOptions {
+export interface CppRangeScanContinueOptions extends CppObservableRequest {
   batch_item_limit: number
   batch_byte_limit: number
   timeout: CppMilliseconds
   batch_time_limit: CppMilliseconds
   // retry_strategy
+  // parent_span
   // internal
 }
 export interface CppRangeScanContinueResult {
@@ -2453,9 +2459,10 @@ export interface CppRangeScanContinueResult {
   complete: boolean
   ids_only: boolean
 }
-export interface CppRangeScanCancelOptions {
+export interface CppRangeScanCancelOptions extends CppObservableRequest {
   timeout: CppMilliseconds
   // retry_strategy
+  // parent_span
   // internal
 }
 export interface CppRangeScanItemBody {
@@ -2483,6 +2490,8 @@ export interface CppRangeScanOrchestratorOptions extends CppObservableRequest {
   // retry_strategy
   timeout: CppMilliseconds
   // parent_span
+  // tracer
+  // span_tracker
 }
 
 export interface CppConnectionAutogen {
@@ -3428,6 +3437,7 @@ export interface CppBindingAutogen {
     document_not_found_on_replica: CppErrcKeyValue
     replica_index_out_of_bounds: CppErrcKeyValue
     replica_index_currently_unavailable: CppErrcKeyValue
+    document_too_deep: CppErrcKeyValue
   }
   errc_query: {
     planning_failure: CppErrcQuery

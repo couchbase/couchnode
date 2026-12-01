@@ -964,7 +964,8 @@ export class WrappedSpan implements RequestSpan {
   ): void {
     let attrVal: AttributeValue | undefined
     const coreSpanAttr = coreSpan.attributes?.[attrName as string]
-    if (coreSpanAttr) {
+    // A false bool tag is still a value; empty strings and 0 stay skipped.
+    if (coreSpanAttr || typeof coreSpanAttr === 'boolean') {
       attrVal = coreSpanAttr
     }
 
