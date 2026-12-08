@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { PasswordAuthenticator } from '../../../lib/authenticators'
+import { CppClusterCredentials } from '../../../lib/binding'
+import { Cluster } from '../../../lib/cluster'
 import { ConnSpec } from '../../../lib/connspec'
 
 // Connection-string parsing and stringifying, and the authenticator's SASL
@@ -182,6 +184,57 @@ describe('#ConnSpec', () => {
 
       expect(authenticator.allowed_sasl_mechanisms).toHaveLength(1)
       expect(authenticator.allowed_sasl_mechanisms?.[0]).toBe('PLAIN')
+    })
+  })
+
+  describe('#core credentials sasl mechanisms', () => {
+    const credentialsFor = (
+      auth: PasswordAuthenticator,
+      connStrMechanisms?: string[]
+    ): CppClusterCredentials | undefined => {
+      let sent: CppClusterCredentials | undefined
+      const cluster = Object.create(Cluster.prototype) as Cluster
+      Object.assign(cluster, {
+        _connStrSaslMechanisms: connStrMechanisms,
+        _conn: {
+          updateCredentials: (creds: CppClusterCredentials) => {
+            sent = creds
+            return null
+          },
+        },
+      })
+      cluster.updateCredentials(auth)
+      return sent
+    }
+
+    it('should send PLAIN for an ldap compatible authenticator', () => {
+      const creds = credentialsFor(
+        PasswordAuthenticator.ldapCompatible('user', 'password')
+      )
+      expect(creds?.allowed_sasl_mechanisms).toEqual(['PLAIN'])
+    })
+
+    it('should prefer the authenticator over the connstr', () => {
+      const creds = credentialsFor(
+        PasswordAuthenticator.ldapCompatible('user', 'password'),
+        ['SCRAM-SHA512']
+      )
+      expect(creds?.allowed_sasl_mechanisms).toEqual(['PLAIN'])
+    })
+
+    it('should keep the connstr mechanisms when the authenticator has none', () => {
+      const creds = credentialsFor(
+        new PasswordAuthenticator('user', 'password'),
+        ['PLAIN']
+      )
+      expect(creds?.allowed_sasl_mechanisms).toEqual(['PLAIN'])
+    })
+
+    it('should leave mechanisms unset when neither sets them', () => {
+      const creds = credentialsFor(
+        new PasswordAuthenticator('user', 'password')
+      )
+      expect(creds).toEqual({ username: 'user', password: 'password' })
     })
   })
 })
