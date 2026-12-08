@@ -1024,6 +1024,22 @@ function genericTests(collFn) {
       })
     })
 
+    describe('#invalid readPreference', function () {
+      const readPreference = 'bogus'
+
+      it('should reject from getAnyReplica', function () {
+        assert.throws(() => {
+          collFn().getAnyReplica(replicaTestKey, { readPreference })
+        }, H.lib.InvalidArgumentError)
+      })
+
+      it('should reject from getAllReplicas', function () {
+        assert.throws(() => {
+          collFn().getAllReplicas(replicaTestKey, { readPreference })
+        }, H.lib.InvalidArgumentError)
+      })
+    })
+
     describe('#server-groups', function () {
       before(function () {
         H.skipIfMissingFeature(this, H.Features.ServerGroups)
@@ -2214,6 +2230,31 @@ function genericTests(collFn) {
         await H.throwsHelper(async () => {
           await collFn().lookupInAnyReplica(testKeySdRep, [])
         }, H.lib.InvalidArgumentError)
+      })
+
+      it('should reject lookupInAnyReplica with no specs before it starts', function () {
+        assert.throws(() => {
+          collFn().lookupInAnyReplica(testKeySdRep, [])
+        }, H.lib.InvalidArgumentError)
+      })
+
+      describe('#invalid readPreference', function () {
+        const readPreference = 'bogus'
+        const specs = [H.lib.LookupInSpec.get('baz')]
+
+        it('should reject from lookupInAnyReplica', function () {
+          assert.throws(() => {
+            collFn().lookupInAnyReplica(testKeySdRep, specs, { readPreference })
+          }, H.lib.InvalidArgumentError)
+        })
+
+        it('should reject from lookupInAllReplicas', function () {
+          assert.throws(() => {
+            collFn().lookupInAllReplicas(testKeySdRep, specs, {
+              readPreference,
+            })
+          }, H.lib.InvalidArgumentError)
+        })
       })
 
       describe('#server-groups', function () {

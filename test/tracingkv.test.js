@@ -620,6 +620,18 @@ function tracingTests(collFn, tracerFn, collectionDetailsFn) {
             }
             validator.validate()
           })
+
+          it(`should handle invalid readPreference in ${funcName}`, function () {
+            validator
+              .reset()
+              .op(kvReplicaOpMap[funcName].op)
+              .error(true)
+              .errorBeforeDispatch(true)
+            assert.throws(() => {
+              coll[funcName](testDocs[0], { readPreference: 'bogus' })
+            }, H.lib.InvalidArgumentError)
+            validator.validate()
+          })
         })
       })
     })
@@ -844,6 +856,36 @@ function tracingTests(collFn, tracerFn, collectionDetailsFn) {
             }
             validator.validate()
           })
+
+          it(`should handle invalid readPreference in ${funcName}`, function () {
+            validator
+              .reset()
+              .op(kvSubdocReplicaOpMap[funcName].op)
+              .error(true)
+              .errorBeforeDispatch(true)
+            assert.throws(() => {
+              coll[funcName](
+                testDocs[0],
+                ...kvSubdocReplicaOpMap[funcName].args,
+                { readPreference: 'bogus' }
+              )
+            }, H.lib.InvalidArgumentError)
+            validator.validate()
+          })
+
+          if (funcName === 'lookupInAnyReplica') {
+            it(`should handle no specs in ${funcName}`, function () {
+              validator
+                .reset()
+                .op(kvSubdocReplicaOpMap[funcName].op)
+                .error(true)
+                .errorBeforeDispatch(true)
+              assert.throws(() => {
+                coll[funcName](testDocs[0], [])
+              }, H.lib.InvalidArgumentError)
+              validator.validate()
+            })
+          }
         })
       })
     })

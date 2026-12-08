@@ -458,8 +458,15 @@ class KeyValueSpanValidator extends BaseSpanValidator {
       )
     }
 
-    assert.isNotEmpty(span.children, `Span should have children. ${ctx}`)
-    this._validateDispatchSpans(span)
+    if (this._errorBeforeDispatch) {
+      assert.isEmpty(
+        span.children.filter((c) => c.name === DISPATCH_SPAN_NAME),
+        `No dispatch span is expected. ${ctx}`
+      )
+    } else {
+      assert.isNotEmpty(span.children, `Span should have children. ${ctx}`)
+      this._validateDispatchSpans(span)
+    }
     this._validateEncodingSpans(span)
   }
 
