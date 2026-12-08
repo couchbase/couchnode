@@ -4,6 +4,7 @@ import type { Cluster } from '../../../lib/cluster'
 import type { QueryErrorContext } from '../../../lib/errorcontexts'
 import {
   AmbiguousTimeoutError,
+  CouchbaseError,
   IndexExistsError,
   IndexNotFoundError,
   InvalidArgumentError,
@@ -870,6 +871,65 @@ async function runCollectionWatchMissingIndex(
     IndexNotFoundError,
     undefined,
     env.ctx(queryCtx(lease, 'watchIndexes', 'invalid-index'))
+  )
+}
+
+/**
+ * Creates an index online in the bucket's default collection and deferred,
+ * under the same name, in the leased collection.
+ */
+async function createSameNamedIndexes(
+  env: TestEnv,
+  lease: CollectionLease
+): Promise<string> {
+  const name = env.key()
+  const other = lease.collection.scope.bucket.defaultCollection().queryIndexes()
+  env.registerCleanup(async () => {
+    await other.dropIndex(name).catch(() => undefined)
+  })
+  await other.createIndex(name, ['name'])
+  await other.watchIndexes([name], DEFERRED_WATCH_TIMEOUT_MS)
+
+  const manager = lease.collection.queryIndexes()
+  env.registerCleanup(async () => {
+    await manager.dropIndex(name).catch(() => undefined)
+  })
+  await manager.createIndex(name, ['name'], { deferred: true })
+  return name
+}
+
+// The last poll can time out on its own, so any error will do.
+async function runCollectionWatchIgnoresSameNamedIndex(
+  env: TestEnv,
+  lease: CollectionLease
+): Promise<void> {
+  const name = await createSameNamedIndexes(env, lease)
+  await expectThrows(
+    () =>
+      lease.collection.queryIndexes().watchIndexes([name], WATCH_TIMEOUT_MS),
+    CouchbaseError,
+    undefined,
+    env.ctx(queryCtx(lease, 'watchIndexes', name))
+  )
+}
+
+async function runClusterWatchIgnoresSameNamedIndex(
+  env: TestEnv,
+  cluster: Cluster,
+  lease: CollectionLease
+): Promise<void> {
+  const name = await createSameNamedIndexes(env, lease)
+  await expectThrows(
+    () =>
+      cluster
+        .queryIndexes()
+        .watchIndexes(lease.bucketName, [name], WATCH_TIMEOUT_MS, {
+          scopeName: lease.scopeName,
+          collectionName: lease.collectionName,
+        }),
+    CouchbaseError,
+    undefined,
+    env.ctx(queryCtx(lease, 'watchIndexes', name))
   )
 }
 
@@ -1988,5 +2048,37 @@ defineSuite(
         await runRejectsCollectionNameOption(env, collectionLease)
       })
     })
+  }
+)
+
+// A named lease, so the bucket's default collection is a different keyspace.
+defineSuite(
+  '#watchIndexes keyspace',
+  { collection: CollectionStrategy.Named, tier: 'slow' },
+  ({ test, group }) => {
+    group(
+      '#watchIndexes keyspace',
+      [ServerFeature.Query, ServerFeature.Collections],
+      () => {
+        test('should not end a watch on a same-named index in another collection', async ({
+          collectionLease,
+          env,
+        }) => {
+          await runCollectionWatchIgnoresSameNamedIndex(env, collectionLease)
+        })
+
+        test('should not end a cluster-level watch on a same-named index in another collection', async ({
+          cluster,
+          collectionLease,
+          env,
+        }) => {
+          await runClusterWatchIgnoresSameNamedIndex(
+            env,
+            cluster,
+            collectionLease
+          )
+        })
+      }
+    )
   }
 )
