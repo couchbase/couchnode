@@ -40,6 +40,7 @@ import {
   parseLogLevel,
 } from './logger'
 import { LoggingMeter } from './loggingmeter'
+import { warnIfLoggingUnconfigured } from './loggingwarning'
 import { Meter } from './metrics'
 import { NoOpMeter, NoOpTracer } from './observability'
 import { ObservableRequestHandler } from './observabilityhandler'
@@ -410,6 +411,9 @@ export interface ConnectOptions {
 
   /**
    * Provides an implementation of the {@link Logger} interface to be used by the SDK.
+   *
+   * The native core's logs do not go through this logger yet; the `CBPPLOGLEVEL`
+   * environment variable turns them on. See the Logging document.
    */
   logger?: Logger
 
@@ -775,9 +779,16 @@ export class Cluster {
     this._openQueryStreams = new Set()
     // A couchbase2:// cluster never creates the addon's connection, so it does
     // not load the addon.
-    if (ConnSpec.parse(connStr).scheme !== 'couchbase2') {
+    const couchbase2 = ConnSpec.parse(connStr).scheme === 'couchbase2'
+    if (!couchbase2) {
       this._conn = new binding.Connection()
     }
+    warnIfLoggingUnconfigured({
+      couchbase2,
+      coreLoggerState: couchbase2 ? undefined : binding.coreLoggerState,
+      hasLogger: options.logger !== undefined,
+      env: process.env,
+    })
   }
 
   /**

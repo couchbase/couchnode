@@ -4256,9 +4256,15 @@ export interface CppTransaction {
   rollback(callback: (err: CppError | null) => void): void
 }
 
+/**
+ * @internal
+ */
+export type CppCoreLoggerState = 'enabled' | 'disabled' | 'unset'
+
 export interface CppBinding extends CppBindingAutogen {
   cbppVersion: string
   cbppMetadata: string
+  coreLoggerState: CppCoreLoggerState
   enableProtocolLogger: (filename: string) => void
   shutdownLogger: () => void
   isLogRedactionEnabled: () => boolean

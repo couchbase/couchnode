@@ -7,6 +7,8 @@
 #include "scan_iterator.hpp"
 #include "transaction.hpp"
 #include "transactions.hpp"
+#include <algorithm>
+#include <cctype>
 #include <core/logger/configuration.hxx>
 #include <core/logger/logger.hxx>
 #include <core/meta/version.hxx>
@@ -47,11 +49,24 @@ Napi::Value is_log_redaction_enabled(const Napi::CallbackInfo &info)
 Napi::Object Init(Napi::Env env, Napi::Object exports)
 {
     auto cbppLogLevel = couchbase::core::logger::level::off;
+    // "unset" also covers an unrecognized value, which leaves the core silent.
+    const char *coreLoggerState = "unset";
     {
         const char *logLevelCstr = getenv("CBPPLOGLEVEL");
         if (logLevelCstr) {
             std::string logLevelStr = logLevelCstr;
-            if (logLevelStr == "trace") {
+            const auto first = logLevelStr.find_first_not_of(" \t\r\n");
+            const auto last = logLevelStr.find_last_not_of(" \t\r\n");
+            logLevelStr = first == std::string::npos
+                              ? std::string{}
+                              : logLevelStr.substr(first, last - first + 1);
+            std::transform(logLevelStr.begin(), logLevelStr.end(),
+                           logLevelStr.begin(),
+                           [](unsigned char c) { return std::tolower(c); });
+            coreLoggerState = "enabled";
+            if (logLevelStr == "off") {
+                coreLoggerState = "disabled";
+            } else if (logLevelStr == "trace") {
                 cbppLogLevel = couchbase::core::logger::level::trace;
             } else if (logLevelStr == "debug") {
                 cbppLogLevel = couchbase::core::logger::level::debug;
@@ -63,6 +78,8 @@ Napi::Object Init(Napi::Env env, Napi::Object exports)
                 cbppLogLevel = couchbase::core::logger::level::err;
             } else if (logLevelStr == "critical") {
                 cbppLogLevel = couchbase::core::logger::level::critical;
+            } else {
+                coreLoggerState = "unset";
             }
         }
     }
@@ -99,6 +116,8 @@ Napi::Object Init(Napi::Env env, Napi::Object exports)
     exports.Set(
         Napi::String::New(env, "cbppMetadata"),
         Napi::String::New(env, couchbase::core::meta::sdk_build_info_json()));
+    exports.Set(Napi::String::New(env, "coreLoggerState"),
+                Napi::String::New(env, coreLoggerState));
     exports.Set(Napi::String::New(env, "enableProtocolLogger"),
                 Napi::Function::New<enable_protocol_logger>(env));
     exports.Set(Napi::String::New(env, "shutdownLogger"),

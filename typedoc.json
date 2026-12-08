@@ -1,6 +1,7 @@
 {
   "entryPoints": ["./lib/couchbase.ts"],
   "out": "docs",
+  "projectDocuments": ["LOGGING.md"],
   "excludePrivate": true,
   "excludeInternal": true,
   "categorizeByGroup": false,

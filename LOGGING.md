@@ -1,18 +1,53 @@
+---
+title: Logging
+---
+
 # Quick Start
 
-The simplest way to enable logging is to set the `CNLOGLEVEL` environment variable:
+The SDK has two kinds of logs:
+
+- **Core logs** come from the SDK's native core, which handles connections, bootstrap, retries and timeouts. These are the logs Couchbase Support needs to diagnose a problem. Turn them on with the `CBPPLOGLEVEL` environment variable.
+- **JavaScript logs** carry the threshold, orphan and metrics reports, and every `couchbase2://` log. Turn them on with the `CNLOGLEVEL` environment variable or the `logger` connect option.
+
+To collect both at INFO level and above on the console:
 
 ```console
-CNLOGLEVEL=info node your-app.js
+CBPPLOGLEVEL=info CNLOGLEVEL=info node your-app.js
 ```
 
-This will output SDK logs at INFO level and above (info, warn, error) to the console.
+> NOTE: The core logs do not go through the `logger` connect option yet. A future version of the SDK will route them there.
 
-> NOTE: This is separate from the underlying C++ core console logger that is created with the `CBPPLOGLEVEL` environment variable. Integration of the core logger will be implemented in a future version of the SDK.
+# Core Logging
 
-# Environment Variable Configuration
+The native core reads these environment variables once, when the SDK's native addon loads, so set them before starting the process.
 
-The SDK automatically checks the `CNLOGLEVEL` environment variable when connecting to a cluster. If set to a valid log level and no logger is explicitly provided, the SDK will create a console logger at the specified level.
+| Variable | Meaning |
+| --- | --- |
+| `CBPPLOGLEVEL` | `trace`, `debug`, `info`, `warn`, `error` (or `err`), `critical`, or `off`, in any case. Unset, or any other value, logs nothing. |
+| `CBPPLOGFILE` | Writes the core logs to this file instead of the console. |
+| `CBPPENABLECONSOLE` | With `CBPPLOGFILE`, also writes the core logs to the console. |
+
+# Logging-Not-Configured Warning
+
+When the first cluster is created and SDK logging is not configured, the SDK emits a `CouchbaseWarning` with the code `CBJS_LOGGING_NOT_CONFIGURED`, once per process. Node prints it on standard error:
+
+```console
+(node:12345) [CBJS_LOGGING_NOT_CONFIGURED] CouchbaseWarning: Couchbase SDK logging is not configured, which limits what Couchbase Support can diagnose. ...
+```
+
+Over `couchbase://` and `couchbases://`, logging counts as configured when `CBPPLOGLEVEL` is set to a valid level, because the core logs carry most of what Support needs to diagnose an issue. A `logger` or `CNLOGLEVEL` alone does not prevent the warning; when one is set, the warning says that it does not receive the core logs. Over `couchbase2://`, which has no native core, a `logger` connect option or a valid `CNLOGLEVEL` prevents it.
+
+An application that runs without SDK logs on purpose can silence the warning in any of these ways:
+
+- Set `CBPPLOGLEVEL=off`.
+- Run node with `--disable-warning=CBJS_LOGGING_NOT_CONFIGURED`.
+- Set `NODE_NO_WARNINGS=1`, which silences every process warning.
+
+# JavaScript Logging
+
+## Environment Variable Configuration
+
+The SDK checks the `CNLOGLEVEL` environment variable when creating a cluster. If it is set to a valid log level and no logger is explicitly provided, the SDK creates a console logger at that level.
 
 ### Valid Values
 
@@ -24,7 +59,7 @@ The following values are accepted (case-insensitive):
 - `warn` - Warning messages and above
 - `error` - Error messages only (least verbose)
 
-Invalid values will be ignored, and the SDK will default to no logging.
+Invalid values are ignored, and the SDK defaults to no JavaScript logging.
 
 # Log Levels
 

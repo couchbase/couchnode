@@ -27,6 +27,11 @@ import { defineConfig } from 'vitest/config'
 // The SDK's N-API addon loads under this config with no `server.deps` or
 // interop settings; do not add them speculatively.
 
+// Silences the SDK's logging-not-configured warning in the main process (the
+// global setup's probe) and in the forked workers, which inherit it. A level
+// the runner sets still wins.
+process.env.CBPPLOGLEVEL ??= 'off'
+
 const REPO_ROOT = join(import.meta.dirname, '..')
 
 /**
