@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import binding from '../../../lib/binding'
 import { subdocumentStatusFromCpp } from '../../../lib/bindingutilities'
@@ -31,6 +31,40 @@ describe('#sdutils', () => {
   it('should handle arrays', () => {
     expect(SdUtils.insertByPath(null, 'foo[0]', 'test')).toEqual({
       foo: ['test'],
+    })
+  })
+
+  describe('prototype pollution (JSCBC-1513)', () => {
+    afterEach(() => {
+      delete (Object.prototype as any).polluted
+      delete (Function.prototype as any).polluted
+    })
+
+    it.each(['__proto__.polluted', 'constructor.prototype.polluted'])(
+      'should not write %s to a prototype',
+      (path) => {
+        const res = SdUtils.insertByPath({}, path, true)
+        expect(({} as any).polluted, 'Object.prototype').toBeUndefined()
+        expect((() => 0) as any, 'Function.prototype').not.toHaveProperty(
+          'polluted'
+        )
+        expect(SdUtils.getByPath(res, path), 'own path').toBe(true)
+      }
+    )
+
+    it('should build __proto__ as an own property', () => {
+      const res = SdUtils.insertByPath({}, '__proto__.polluted', true)
+      expect(Object.getPrototypeOf(res)).toBe(Object.prototype)
+      expect(Object.keys(res)).toEqual(['__proto__'])
+      expect(JSON.stringify(res)).toBe('{"__proto__":{"polluted":true}}')
+    })
+
+    it('should not read inherited properties', () => {
+      expect(SdUtils.getByPath({}, '__proto__')).toBeUndefined()
+      expect(SdUtils.getByPath({}, 'constructor')).toBeUndefined()
+      expect(
+        SdUtils.getByPath(JSON.parse('{"__proto__":{"a":1}}'), '__proto__.a')
+      ).toBe(1)
     })
   })
 })

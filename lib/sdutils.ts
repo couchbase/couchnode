@@ -122,6 +122,10 @@ export class SdUtils {
     return parts
   }
 
+  private static _ownProp(obj: any, key: string): any {
+    return Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : undefined
+  }
+
   private static _insertByPath(
     root: any,
     parts: SdPathPart[],
@@ -140,11 +144,15 @@ export class SdUtils {
         throw new Error('expected object, found array')
       }
 
-      root[firstPart.path] = this._insertByPath(
-        root[firstPart.path],
-        parts,
-        value
-      )
+      // Own properties only, so a `__proto__` or `constructor` segment cannot
+      // reach Object.prototype (JSCBC-1513).
+      const key = firstPart.path
+      Object.defineProperty(root, key, {
+        value: this._insertByPath(SdUtils._ownProp(root, key), parts, value),
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      })
     } else if (firstPart.type === 'index') {
       if (!root) {
         root = []
@@ -184,7 +192,7 @@ export class SdUtils {
         throw new Error('expected object, found array')
       }
 
-      return this._getByPath(value[firstPart.path], parts)
+      return this._getByPath(SdUtils._ownProp(value, firstPart.path), parts)
     } else if (firstPart.type === 'index') {
       if (!value) {
         return undefined

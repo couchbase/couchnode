@@ -496,6 +496,29 @@ defineSuite(
           expect(res.content, 'projected content').toEqual({ baz: 19 })
         })
 
+        // Regression guard (JSCBC-1513).
+        test('should not pollute prototypes from projected gets', async ({
+          collection,
+          env,
+        }) => {
+          const key = scratchKey(env, collection)
+          await collection.upsert(
+            key,
+            JSON.parse('{"name":"m","__proto__":{"polluted":true}}')
+          )
+          try {
+            const res = await collection.get(key, {
+              project: ['name', '__proto__.polluted'],
+            })
+            expect(({} as any).polluted, 'Object.prototype').toBeUndefined()
+            expect(JSON.stringify(res.content), 'projected content').toBe(
+              '{"name":"m","__proto__":{"polluted":true}}'
+            )
+          } finally {
+            delete (Object.prototype as any).polluted
+          }
+        })
+
         test.skipIf(lacking(ServerFeature.Xattr))(
           'should fall back to full get projection',
           async ({ collection, env }) => {
