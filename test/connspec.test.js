@@ -2,6 +2,7 @@
 
 const assert = require('chai').assert
 var { ConnSpec } = require('../lib/connspec')
+const { Cluster } = require('../lib/cluster')
 
 const harness = require('./harness')
 
@@ -203,6 +204,54 @@ describe('#ConnSpec', function () {
 
       assert.strictEqual(1, authenticator.allowed_sasl_mechanisms.length)
       assert.strictEqual('PLAIN', authenticator.allowed_sasl_mechanisms[0])
+    })
+  })
+
+  describe('#core credentials sasl mechanisms', function () {
+    const credentialsFor = (auth, connStrMechanisms) => {
+      let sent
+      const cluster = Object.create(Cluster.prototype)
+      Object.assign(cluster, {
+        _connStrSaslMechanisms: connStrMechanisms,
+        _conn: {
+          updateCredentials: (creds) => {
+            sent = creds
+            return null
+          },
+        },
+      })
+      cluster.updateCredentials(auth)
+      return sent
+    }
+
+    it('should send PLAIN for an ldap compatible authenticator', function () {
+      const creds = credentialsFor(
+        H.lib.PasswordAuthenticator.ldapCompatible('user', 'password')
+      )
+      assert.deepEqual(creds.allowed_sasl_mechanisms, ['PLAIN'])
+    })
+
+    it('should prefer the authenticator over the connstr', function () {
+      const creds = credentialsFor(
+        H.lib.PasswordAuthenticator.ldapCompatible('user', 'password'),
+        ['SCRAM-SHA512']
+      )
+      assert.deepEqual(creds.allowed_sasl_mechanisms, ['PLAIN'])
+    })
+
+    it('should keep the connstr mechanisms when the authenticator has none', function () {
+      const creds = credentialsFor(
+        new H.lib.PasswordAuthenticator('user', 'password'),
+        ['PLAIN']
+      )
+      assert.deepEqual(creds.allowed_sasl_mechanisms, ['PLAIN'])
+    })
+
+    it('should leave mechanisms unset when neither sets them', function () {
+      const creds = credentialsFor(
+        new H.lib.PasswordAuthenticator('user', 'password')
+      )
+      assert.deepEqual(creds, { username: 'user', password: 'password' })
     })
   })
 })

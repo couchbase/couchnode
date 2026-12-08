@@ -428,6 +428,7 @@ export class Cluster {
   private _bootstrapTimeout: number | undefined
   private _resolveTimeout: number | undefined
   private _auth: Authenticator
+  private _connStrSaslMechanisms: string[] | undefined
   private _conn: CppConnection
   private _transcoder: Transcoder
   private _txnConfig: TransactionsConfig
@@ -1051,7 +1052,9 @@ export class Cluster {
    * @param auth The new credentials to use.
    */
   updateCredentials(auth: Authenticator): void {
-    const cppErr = this._conn.updateCredentials(this._getCppCredentials(auth))
+    const cppErr = this._conn.updateCredentials(
+      this._getCppCredentials(auth, this._connStrSaslMechanisms)
+    )
     if (cppErr) {
       const err = errorFromCpp(cppErr)
       throw err
@@ -1078,8 +1081,10 @@ export class Cluster {
         authOpts.username = passAuth.username
         authOpts.password = passAuth.password
 
-        if (saslMechanisms) {
-          authOpts.allowed_sasl_mechanisms = saslMechanisms
+        // Authenticator mechanisms override the connstr's.
+        const mechanisms = passAuth.allowed_sasl_mechanisms ?? saslMechanisms
+        if (mechanisms) {
+          authOpts.allowed_sasl_mechanisms = mechanisms
         }
       }
 
@@ -1198,6 +1203,7 @@ export class Cluster {
         delete dsnObj.options[saslKey]
       }
 
+      this._connStrSaslMechanisms = saslMechansims
       const authOpts = this._getCppCredentials(this._auth, saslMechansims)
 
       const [enableTracing, _enableMetrics] = this._setupObservability()
