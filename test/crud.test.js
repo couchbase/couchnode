@@ -296,6 +296,28 @@ function genericTests(collFn) {
         })
       })
 
+      // Regression guard (JSCBC-1513).
+      it('should not pollute prototypes from projected gets', async function () {
+        const key = H.genTestKey()
+        await collFn().upsert(
+          key,
+          JSON.parse('{"name":"m","__proto__":{"polluted":true}}')
+        )
+        try {
+          const res = await collFn().get(key, {
+            project: ['name', '__proto__.polluted'],
+          })
+          assert.isUndefined({}.polluted, 'Object.prototype')
+          assert.strictEqual(
+            JSON.stringify(res.content),
+            '{"name":"m","__proto__":{"polluted":true}}'
+          )
+        } finally {
+          delete Object.prototype.polluted
+          await collFn().remove(key)
+        }
+      })
+
       it('should fall back to full get projection', async function () {
         H.skipIfMissingFeature(this, H.Features.Xattr)
 
