@@ -921,3 +921,51 @@ describe('#CollectionQueryIndexManager - default', function () {
 describe('#CollectionQueryIndexManager - named', function () {
   genericTests(() => H.co)
 })
+
+describe('#watchIndexes keyspace', function () {
+  let name
+
+  before(async function () {
+    H.skipIfMissingFeature(this, H.Features.Query)
+    H.skipIfMissingFeature(this, H.Features.Collections)
+    this.timeout(60000)
+
+    // Online in the default collection, deferred under the same name in H.co.
+    name = H.genTestKey()
+    const other = H.dco.queryIndexes()
+    await other.createIndex(name, ['name'])
+    await other.watchIndexes([name], 20000)
+    await H.co.queryIndexes().createIndex(name, ['name'], { deferred: true })
+  })
+
+  after(async function () {
+    if (!name) {
+      return
+    }
+    this.timeout(10000)
+    await H.dco
+      .queryIndexes()
+      .dropIndex(name)
+      .catch(() => undefined)
+    await H.co
+      .queryIndexes()
+      .dropIndex(name)
+      .catch(() => undefined)
+  })
+
+  // The last poll can time out on its own, so any error will do.
+  it('should not end a watch on a same-named index in another collection', async function () {
+    await H.throwsHelper(async () => {
+      await H.co.queryIndexes().watchIndexes([name], 2000)
+    }, H.lib.CouchbaseError)
+  }).timeout(5000)
+
+  it('should not end a cluster-level watch on a same-named index in another collection', async function () {
+    await H.throwsHelper(async () => {
+      await H.c.queryIndexes().watchIndexes(H.b.name, [name], 2000, {
+        scopeName: H.s.name,
+        collectionName: H.co.name,
+      })
+    }, H.lib.CouchbaseError)
+  }).timeout(5000)
+})
