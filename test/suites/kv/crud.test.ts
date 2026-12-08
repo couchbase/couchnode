@@ -1460,6 +1460,51 @@ defineSuite(
         })
       })
 
+      describe('#invalid readPreference', () => {
+        const readPreference = 'bogus' as ReadPreference
+        const specs = [LookupInSpec.get('baz')]
+
+        test('should reject from getAnyReplica', ({ collection, env }) => {
+          expect(() =>
+            collection.getAnyReplica(env.key(), { readPreference })
+          ).toThrow(InvalidArgumentError)
+        })
+
+        test('should reject from getAllReplicas', ({ collection, env }) => {
+          expect(() =>
+            collection.getAllReplicas(env.key(), { readPreference })
+          ).toThrow(InvalidArgumentError)
+        })
+
+        test('should reject from lookupInAnyReplica', ({ collection, env }) => {
+          expect(() =>
+            collection.lookupInAnyReplica(env.key(), specs, {
+              readPreference,
+            })
+          ).toThrow(InvalidArgumentError)
+        })
+
+        test('should reject from lookupInAllReplicas', ({
+          collection,
+          env,
+        }) => {
+          expect(() =>
+            collection.lookupInAllReplicas(env.key(), specs, {
+              readPreference,
+            })
+          ).toThrow(InvalidArgumentError)
+        })
+      })
+
+      test('should reject lookupInAnyReplica with no specs', ({
+        collection,
+        env,
+      }) => {
+        expect(() => collection.lookupInAnyReplica(env.key(), [])).toThrow(
+          InvalidArgumentError
+        )
+      })
+
       group('#server-groups', [ServerFeature.ServerGroups], () => {
         test('should raise DocumentUnretrievableError for getAnyReplica', async ({
           collection,
