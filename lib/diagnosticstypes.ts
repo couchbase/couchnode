@@ -271,6 +271,8 @@ export class DiagnosticsEndpoint {
     this.remote = data.remote
     this.lastActivity = data.lastActivity
     this.state = data.state
+    this.bucket = data.bucket
+    this.details = data.details
   }
 
   /**

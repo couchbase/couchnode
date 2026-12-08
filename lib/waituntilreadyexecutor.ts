@@ -160,6 +160,13 @@ export class WaitUntilReadyExecutor {
           waitSet.push(serviceType as ServiceType)
         }
       }
+      // A bucket is not ready without KV, even if discovery found none yet.
+      if (
+        this._bucketName !== undefined &&
+        !waitSet.includes(ServiceType.KeyValue)
+      ) {
+        waitSet.push(ServiceType.KeyValue)
+      }
     }
 
     return waitSet
@@ -191,7 +198,11 @@ export class WaitUntilReadyExecutor {
 
       needPing = []
       for (const svc of waitSet) {
-        const endpoints = diagResult.services[svc] || []
+        let endpoints = diagResult.services[svc] || []
+        // The cluster-level KV session must not stand in for the bucket's.
+        if (svc === ServiceType.KeyValue && this._bucketName !== undefined) {
+          endpoints = endpoints.filter((ep) => ep.bucket === this._bucketName)
+        }
         if (!this._meetsDesiredState(endpoints, desiredState)) {
           needPing.push(svc)
         }

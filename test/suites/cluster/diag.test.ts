@@ -5,9 +5,13 @@ import type { Cluster } from '../../../lib/cluster'
 import {
   ClusterState,
   DiagnosticsResult,
+  EndpointState,
   PingResult,
 } from '../../../lib/diagnosticstypes'
-import { InvalidArgumentError } from '../../../lib/errors'
+import {
+  InvalidArgumentError,
+  UnambiguousTimeoutError,
+} from '../../../lib/errors'
 import { ServiceType } from '../../../lib/generaltypes'
 import { AssertCtx, withCtx } from '../../asserts/ctx'
 import { expectThrows } from '../../asserts/errors'
@@ -200,6 +204,45 @@ defineSuite(
               env.ctx({ op: 'waitUntilReady', extra: 'cluster, kv only' })
             )
           ).toBeGreaterThanOrEqual(1)
+        })
+      })
+
+      // A fresh connection, so the bucket's KV session cannot already be up.
+      group('#bucketReadiness', [ServerFeature.Diagnostics], () => {
+        test('should hold a bucket wait until the bucket has a KV connection', async ({
+          env,
+        }) => {
+          const ctx = env.ctx({ op: 'waitUntilReady', extra: 'new bucket' })
+          const cluster = await env.openCluster()
+          const bucketName = env.config.bucket
+          await cluster
+            .bucket(bucketName)
+            .waitUntilReady(NEW_CONNECTION_READY_TIMEOUT_MS)
+
+          const diag = await cluster.diagnostics()
+          const bucketKv = (diag.services[ServiceType.KeyValue] || []).filter(
+            (ep) =>
+              ep.bucket === bucketName && ep.state === EndpointState.Connected
+          )
+          expect(
+            bucketKv.length,
+            withCtx('connected KV endpoints for the bucket', ctx)
+          ).toBeGreaterThan(0)
+        })
+
+        test('should time out waiting on a bucket that does not exist', async ({
+          env,
+        }) => {
+          const cluster = await env.openCluster()
+          await expectThrows(
+            () =>
+              cluster
+                .bucket('jscbc-missing-bucket')
+                .waitUntilReady(READY_TIMEOUT_MS),
+            UnambiguousTimeoutError,
+            undefined,
+            env.ctx({ op: 'waitUntilReady', extra: 'missing bucket' })
+          )
         })
       })
 

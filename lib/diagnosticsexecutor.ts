@@ -62,6 +62,8 @@ export class DiagnoticsExecutor {
                         remote: svc.remote,
                         lastActivity: svc.last_activity,
                         state: endpointStateFromCpp(svc.state),
+                        bucket: svc.bucket,
+                        details: svc.details,
                       })
                     }),
                   ]
