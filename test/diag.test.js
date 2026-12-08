@@ -189,6 +189,45 @@ describe('#diagnostics', function () {
       }
     })
 
+    // A fresh connection, so the bucket's KV session cannot already be up.
+    describe('#bucketReadiness', function () {
+      it('should hold a bucket wait until the bucket has a KV connection', async function () {
+        this.timeout(15000)
+        var cluster = await H.lib.Cluster.connect(H.connStr, H.connOpts)
+        try {
+          await cluster.bucket(H.bucketName).waitUntilReady(10000)
+
+          var diag = await cluster.diagnostics()
+          var bucketKv = (
+            diag.services[H.lib.ServiceType.KeyValue] || []
+          ).filter(
+            (ep) =>
+              ep.bucket === H.bucketName &&
+              ep.state === H.lib.EndpointState.Connected
+          )
+          assert.isAbove(
+            bucketKv.length,
+            0,
+            'connected KV endpoints for the bucket'
+          )
+        } finally {
+          await cluster.close()
+        }
+      })
+
+      it('should time out waiting on a bucket that does not exist', async function () {
+        this.timeout(5000)
+        var cluster = await H.lib.Cluster.connect(H.connStr, H.connOpts)
+        try {
+          await H.throwsHelper(async () => {
+            await cluster.bucket('jscbc-missing-bucket').waitUntilReady(1500)
+          }, H.lib.UnambiguousTimeoutError)
+        } finally {
+          await cluster.close()
+        }
+      })
+    })
+
     it('should raise InvalidArgument for a non positive timeout', async function () {
       await H.throwsHelper(async () => {
         await H.c.waitUntilReady(-1)
