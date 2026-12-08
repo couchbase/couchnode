@@ -1310,6 +1310,7 @@ export class Collection {
   ): StreamableReplicasPromise<GetReplicaResult[], GetReplicaResult> {
     const cppDocId = this._cppDocId(key)
     obsReqHandler?.setRequestKeyValueAttributes(cppDocId)
+    const readPreference = readPreferenceToCpp(options.readPreference)
 
     const emitter = new StreamableReplicasPromise<
       GetReplicaResult[],
@@ -1326,7 +1327,7 @@ export class Collection {
           {
             id: cppDocId,
             timeout: timeout,
-            read_preference: readPreferenceToCpp(options.readPreference),
+            read_preference: readPreference,
           },
           obsReqHandler
         )
@@ -1366,7 +1367,7 @@ export class Collection {
           {
             id: cppDocId,
             timeout: timeout,
-            read_preference: readPreferenceToCpp(options.readPreference),
+            read_preference: readPreference,
           },
           obsReqHandler
         )
@@ -1432,15 +1433,13 @@ export class Collection {
         )
       }
 
-      return PromiseHelper.wrapAsync(async () => {
-        const replicas = await this._getReplica(
-          key,
-          KeyValueOp.GetAnyReplica,
-          obsReqHandler,
-          options
-        )
-        return replicas[0]
-      }, callback)
+      const replicas = this._getReplica(
+        key,
+        KeyValueOp.GetAnyReplica,
+        obsReqHandler,
+        options
+      )
+      return PromiseHelper.wrapAsync(async () => (await replicas)[0], callback)
     } catch (e) {
       obsReqHandler?.endWithError(e)
       throw e
@@ -2544,13 +2543,14 @@ export class Collection {
     },
     callback?: NodeCallback<LookupInReplicaResult[]>
   ): StreamableReplicasPromise<LookupInReplicaResult[], LookupInReplicaResult> {
+    const cppDocId = this._cppDocId(key)
+    obsReqHandler?.setRequestKeyValueAttributes(cppDocId)
     if (specs.length === 0) {
       throw new InvalidArgumentError(
         new Error('At least one lookup spec must be provided.')
       )
     }
-    const cppDocId = this._cppDocId(key)
-    obsReqHandler?.setRequestKeyValueAttributes(cppDocId)
+    const readPreference = readPreferenceToCpp(options.readPreference)
     const emitter = new StreamableReplicasPromise<
       LookupInReplicaResult[],
       LookupInReplicaResult
@@ -2568,7 +2568,7 @@ export class Collection {
             id: cppDocId,
             specs: cppSpecs,
             timeout: timeout,
-            read_preference: readPreferenceToCpp(options.readPreference),
+            read_preference: readPreference,
             access_deleted: false, // only used in core transactions; false otherwise
           },
           obsReqHandler
@@ -2626,7 +2626,7 @@ export class Collection {
             id: cppDocId,
             specs: cppSpecs,
             timeout: timeout,
-            read_preference: readPreferenceToCpp(options.readPreference),
+            read_preference: readPreference,
             access_deleted: false, // only used in core transactions; false otherwise
           },
           obsReqHandler
@@ -2717,16 +2717,14 @@ export class Collection {
         )
       }
 
-      return PromiseHelper.wrapAsync(async () => {
-        const replicas = await this._lookupInReplica(
-          key,
-          KeyValueOp.LookupInAnyReplica,
-          obsReqHandler,
-          specs,
-          options
-        )
-        return replicas[0]
-      }, callback)
+      const replicas = this._lookupInReplica(
+        key,
+        KeyValueOp.LookupInAnyReplica,
+        obsReqHandler,
+        specs,
+        options
+      )
+      return PromiseHelper.wrapAsync(async () => (await replicas)[0], callback)
     } catch (e) {
       obsReqHandler?.endWithError(e)
       throw e

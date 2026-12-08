@@ -849,11 +849,18 @@ class KeyValueSpanValidator extends BaseSpanValidator {
 
     this.validateDurability(span, at)
 
-    expect(
-      span.children,
-      withCtx('the span should have children', at)
-    ).not.toHaveLength(0)
-    this.validateDispatchSpans(span)
+    if (this.expected.errorBeforeDispatch) {
+      expect(
+        this.dispatchChildren(span),
+        withCtx('no dispatch span is expected', at)
+      ).toHaveLength(0)
+    } else {
+      expect(
+        span.children,
+        withCtx('the span should have children', at)
+      ).not.toHaveLength(0)
+      this.validateDispatchSpans(span)
+    }
     this.validateEncodingSpans(span, opName)
   }
 

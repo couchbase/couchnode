@@ -18,7 +18,7 @@ import {
   DecodingFailureError,
   EncodingFailureError,
 } from '../../../lib/errors'
-import { DurabilityLevel } from '../../../lib/generaltypes'
+import { DurabilityLevel, ReadPreference } from '../../../lib/generaltypes'
 import { KeyValueOp } from '../../../lib/observabilitytypes'
 import { LookupInSpec, MutateInSpec } from '../../../lib/sdspecs'
 import type { Transcoder } from '../../../lib/transcoders'
@@ -635,6 +635,39 @@ const LOOKUP_IN_ANY_REPLICA: OpCase = {
   failNested: true,
 }
 
+// An unrecognized readPreference fails before dispatch.
+const BAD_READ_PREFERENCE = { readPreference: 'bogus' as ReadPreference }
+
+function failingBeforeDispatch(
+  subject: OpCase,
+  fail: (c: Collection, key: string) => Promise<unknown>
+): OpCase {
+  return { ...subject, fail, failBeforeDispatch: true, failNested: false }
+}
+
+const BAD_PREF_GET_ALL_REPLICAS = failingBeforeDispatch(
+  GET_ALL_REPLICAS,
+  (c, key) => c.getAllReplicas(key, BAD_READ_PREFERENCE)
+)
+const BAD_PREF_GET_ANY_REPLICA = failingBeforeDispatch(
+  GET_ANY_REPLICA,
+  (c, key) => c.getAnyReplica(key, BAD_READ_PREFERENCE)
+)
+const BAD_PREF_LOOKUP_IN_ALL_REPLICAS = failingBeforeDispatch(
+  LOOKUP_IN_ALL_REPLICAS,
+  (c, key) =>
+    c.lookupInAllReplicas(key, [LookupInSpec.get('baz')], BAD_READ_PREFERENCE)
+)
+const BAD_PREF_LOOKUP_IN_ANY_REPLICA = failingBeforeDispatch(
+  LOOKUP_IN_ANY_REPLICA,
+  (c, key) =>
+    c.lookupInAnyReplica(key, [LookupInSpec.get('baz')], BAD_READ_PREFERENCE)
+)
+const NO_SPECS_LOOKUP_IN_ANY_REPLICA = failingBeforeDispatch(
+  LOOKUP_IN_ANY_REPLICA,
+  (c, key) => c.lookupInAnyReplica(key, [])
+)
+
 const INCREMENT: OpCase = {
   label: 'increment',
   op: KeyValueOp.Increment,
@@ -988,6 +1021,11 @@ for (const kind of TRACER_KINDS) {
               env,
               collectionLease,
             }) => runFailure(GET_ALL_REPLICAS, env, collectionLease, kind))
+            test('should handle invalid readPreference in getAllReplicas', ({
+              env,
+              collectionLease,
+            }) =>
+              runFailure(BAD_PREF_GET_ALL_REPLICAS, env, collectionLease, kind))
           })
 
           describe('#getAnyReplica', () => {
@@ -1025,6 +1063,11 @@ for (const kind of TRACER_KINDS) {
               env,
               collectionLease,
             }) => runFailure(GET_ANY_REPLICA, env, collectionLease, kind))
+            test('should handle invalid readPreference in getAnyReplica', ({
+              env,
+              collectionLease,
+            }) =>
+              runFailure(BAD_PREF_GET_ANY_REPLICA, env, collectionLease, kind))
           })
 
           describe('#getReplica', () => {
@@ -1168,6 +1211,16 @@ for (const kind of TRACER_KINDS) {
                 collectionLease,
               }) =>
                 runFailure(LOOKUP_IN_ALL_REPLICAS, env, collectionLease, kind))
+              test('should handle invalid readPreference in lookupInAllReplicas', ({
+                env,
+                collectionLease,
+              }) =>
+                runFailure(
+                  BAD_PREF_LOOKUP_IN_ALL_REPLICAS,
+                  env,
+                  collectionLease,
+                  kind
+                ))
             })
 
             describe('#lookupInAnyReplica', () => {
@@ -1212,6 +1265,26 @@ for (const kind of TRACER_KINDS) {
                 collectionLease,
               }) =>
                 runFailure(LOOKUP_IN_ANY_REPLICA, env, collectionLease, kind))
+              test('should handle invalid readPreference in lookupInAnyReplica', ({
+                env,
+                collectionLease,
+              }) =>
+                runFailure(
+                  BAD_PREF_LOOKUP_IN_ANY_REPLICA,
+                  env,
+                  collectionLease,
+                  kind
+                ))
+              test('should handle no specs in lookupInAnyReplica', ({
+                env,
+                collectionLease,
+              }) =>
+                runFailure(
+                  NO_SPECS_LOOKUP_IN_ANY_REPLICA,
+                  env,
+                  collectionLease,
+                  kind
+                ))
             })
           }
         )
