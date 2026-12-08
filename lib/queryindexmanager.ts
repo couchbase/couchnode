@@ -722,6 +722,8 @@ class InternalQueryIndexManager {
         const foundIdxs = await this.getAllIndexes(
           bucketName,
           {
+            collectionName: options.collectionName,
+            scopeName: options.scopeName,
             timeout: timer.left(),
           },
           subObsReqHandler
