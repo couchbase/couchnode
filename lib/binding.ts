@@ -4247,6 +4247,10 @@ export interface CppBinding extends CppBindingAutogen {
     new (): CppConnection
   }
 
+  MutationToken: {
+    new (...args: any[]): CppMutationToken
+  }
+
   Transactions: {
     new (conn: CppConnection, config: CppTransactionsConfig): CppTransactions
   }

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
+import binding from '../../../lib/binding'
+import { mutationStateToCpp } from '../../../lib/bindingutilities'
+import { InvalidArgumentError } from '../../../lib/errors'
 import { MutationState, MutationToken } from '../../../lib/mutationstate'
 
 interface FakeToken {
@@ -71,5 +74,35 @@ describe('#mutationstate', () => {
     state.add(fakeToken({ partitionId: 1, seqno: 8, bucket: 'travel' }))
     expect(storedSeqno(state, 'beer', 1)).toBe(5)
     expect(storedSeqno(state, 'travel', 1)).toBe(8)
+  })
+
+  describe('mutationStateToCpp', () => {
+    const fields = {
+      partition_uuid: '1234',
+      sequence_number: '5',
+      partition_id: 7,
+      bucket_name: 'default',
+    }
+
+    it('passes a token the SDK made', () => {
+      const token = new binding.MutationToken(fields)
+      const state = new MutationState(token)
+      expect(mutationStateToCpp(state).tokens).toEqual([token])
+    })
+
+    it('passes a token given as fields', () => {
+      const token = { ...fields, toString: () => '', toJSON: () => fields }
+      const state = new MutationState(token)
+      expect(mutationStateToCpp(state).tokens).toEqual([token])
+    })
+
+    it('rejects any other token before it reaches the addon', () => {
+      const state = new MutationState({
+        toString: () => '',
+        toJSON: () => fields,
+        raw: Buffer.from([1]),
+      } as MutationToken)
+      expect(() => mutationStateToCpp(state)).toThrow(InvalidArgumentError)
+    })
   })
 })

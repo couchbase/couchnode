@@ -711,6 +711,61 @@ defineSuite(
             env.ctx({ op: 'replace', key, extra: 'stale cas' })
           )
         })
+
+        test('should cas mismatch for a stale cas given as a number or bigint', async ({
+          collection,
+          env,
+        }) => {
+          const key = env.key()
+          const first = await collection.insert(key, { foo: 'bar' })
+          env.registerCleanup(async () => {
+            await collection.remove(key)
+          })
+          await collection.replace(key, { foo: 'baz' })
+
+          const stale = first.cas.toString()
+          for (const cas of [Number(stale), BigInt(stale)]) {
+            await expectCouchbaseError(
+              // @ts-expect-error a number or bigint CAS is the point
+              () => collection.replace(key, { foo: 'bla' }, { cas }),
+              CasMismatchError,
+              env.ctx({ op: 'replace', key, extra: `cas=${typeof cas}` })
+            )
+          }
+        })
+
+        test('should reject a malformed cas with InvalidArgument', async ({
+          collection,
+          env,
+        }) => {
+          const key = env.key()
+          await collection.insert(key, { foo: 'bar' })
+          env.registerCleanup(async () => {
+            await collection.remove(key)
+          })
+
+          const malformed: unknown[] = [
+            'not-a-cas',
+            '0x1',
+            '-1',
+            ' 1',
+            '18446744073709551616',
+            1.5,
+            Buffer.alloc(4),
+          ]
+          for (const cas of malformed) {
+            await expectThrows(
+              // @ts-expect-error a malformed CAS is the point
+              () => collection.replace(key, { foo: 'baz' }, { cas }),
+              InvalidArgumentError,
+              undefined,
+              env.ctx({ op: 'replace', key, extra: `cas=${String(cas)}` })
+            )
+          }
+
+          const res = await collection.get(key)
+          expect(res.content, 'document unchanged').toEqual({ foo: 'bar' })
+        })
       })
 
       describe('#remove', () => {

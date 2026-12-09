@@ -35,6 +35,7 @@ import binding, {
   CppRangeScanOrchestratorOptions,
 } from './binding'
 import {
+  casToCpp,
   durabilityToCpp,
   errorFromCpp,
   lookupInSpecToCpp,
@@ -1831,7 +1832,7 @@ export class Collection {
         value: req.value,
         flags: req.flags,
         expiry: req.expiry,
-        cas: req.cas || zeroCas,
+        cas: casToCpp(req.cas) ?? zeroCas,
         preserve_expiry: req.preserveExpiry,
         timeout: req.timeout,
         partition: 0,
@@ -1924,7 +1925,7 @@ export class Collection {
       const cppDurability = durabilityToCpp(req.durabilityLevel)
       const removeReq = {
         id: req.id,
-        cas: req.cas || zeroCas,
+        cas: casToCpp(req.cas) ?? zeroCas,
         timeout: req.timeout,
         partition: 0,
         opaque: 0,
@@ -2229,12 +2230,13 @@ export class Collection {
         )
       }
 
+      const cppCas = casToCpp(req.cas) ?? zeroCas
       return PromiseHelper.wrapAsync(async () => {
         const [err, _] = await wrapObservableBindingCall(
           this._conn.unlock.bind(this._conn),
           {
             id: req.id,
-            cas: req.cas,
+            cas: cppCas,
             timeout: req.timeout,
             partition: 0,
             opaque: 0,
@@ -2867,7 +2869,7 @@ export class Collection {
         specs: cppSpecs,
         expiry: req.expiry,
         preserve_expiry: req.preserveExpiry,
-        cas: req.cas || zeroCas,
+        cas: casToCpp(req.cas) ?? zeroCas,
         timeout: req.timeout,
         partition: 0,
         opaque: 0,
@@ -3215,7 +3217,7 @@ export class Collection {
       const appendReq = {
         id: req.id,
         value: req.value,
-        cas: req.cas || zeroCas,
+        cas: casToCpp(req.cas) ?? zeroCas,
         timeout: req.timeout,
         partition: 0,
         opaque: 0,
@@ -3306,7 +3308,7 @@ export class Collection {
       const prependReq = {
         id: req.id,
         value: req.value,
-        cas: req.cas || zeroCas,
+        cas: casToCpp(req.cas) ?? zeroCas,
         timeout: req.timeout,
         partition: 0,
         opaque: 0,
