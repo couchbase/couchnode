@@ -4,6 +4,7 @@ const assert = require('chai').assert
 const {
   AnalyticsLinkType,
   AnalyticsEncryptionLevel,
+  CouchbaseRemoteAnalyticsLink,
 } = require('../lib/analyticsindexmanager')
 const H = require('./harness')
 
@@ -472,5 +473,24 @@ describe('#analyticslinks', function () {
           }
         })
     })
+  })
+})
+
+describe('#couchbase remote analytics link', function () {
+  it('sends the username it is given', function () {
+    const link = new CouchbaseRemoteAnalyticsLink({
+      linkType: AnalyticsLinkType.CouchbaseRemote,
+      dataverse: 'scope',
+      name: 'link',
+      hostname: 'remote.example.com',
+      encryption: { encryptionLevel: AnalyticsEncryptionLevel.None },
+      username: 'remote-user',
+      password: 'secret',
+    })
+
+    const cppData = CouchbaseRemoteAnalyticsLink._toCppData(link)
+
+    assert.strictEqual(cppData.username, 'remote-user')
+    assert.strictEqual(cppData.hostname, 'remote.example.com')
   })
 })
