@@ -474,7 +474,7 @@ export class CouchbaseRemoteAnalyticsLink
       link_name: data.name,
       dataverse: data.dataverse,
       hostname: data.hostname,
-      username: data.hostname,
+      username: data.username,
       password: data.password,
       encryption: encryptionSettingsToCpp(data.encryption),
     }
