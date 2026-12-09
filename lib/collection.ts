@@ -14,6 +14,7 @@ import binding, {
   CppRangeScanOrchestratorOptions,
 } from './binding'
 import {
+  casToCpp,
   durabilityToCpp,
   errorFromCpp,
   mutationStateToCpp,
@@ -1432,7 +1433,7 @@ export class Collection {
         value: bytesBuf,
         flags: flags,
         expiry,
-        cas: cas || zeroCas,
+        cas: casToCpp(cas) ?? zeroCas,
         preserve_expiry: preserve_expiry || false,
         timeout,
         partition: 0,
@@ -1519,7 +1520,7 @@ export class Collection {
 
       const removeReq = {
         id: cppDocId,
-        cas: cas || zeroCas,
+        cas: casToCpp(cas) ?? zeroCas,
         timeout,
         partition: 0,
         opaque: 0,
@@ -1808,12 +1809,13 @@ export class Collection {
       const timeout = options.timeout || this.cluster.kvTimeout
 
       obsReqHandler?.setRequestKeyValueAttributes(cppDocId)
+      const cppCas = casToCpp(cas) ?? zeroCas
       return PromiseHelper.wrapAsync(async () => {
         const [err, _] = await wrapObservableBindingCall(
           this._conn.unlock.bind(this._conn),
           {
             id: cppDocId,
-            cas,
+            cas: cppCas,
             timeout,
             partition: 0,
             opaque: 0,
@@ -2419,7 +2421,7 @@ export class Collection {
         specs: cppSpecs,
         expiry,
         preserve_expiry: preserveExpiry || false,
-        cas: cas || zeroCas,
+        cas: casToCpp(cas) ?? zeroCas,
         timeout,
         partition: 0,
         opaque: 0,
@@ -2745,7 +2747,7 @@ export class Collection {
       const appendReq = {
         id: cppDocId,
         value,
-        cas: cas || zeroCas,
+        cas: casToCpp(cas) ?? zeroCas,
         timeout,
         partition: 0,
         opaque: 0,
@@ -2834,7 +2836,7 @@ export class Collection {
       const prependReq = {
         id: cppDocId,
         value,
-        cas: cas || zeroCas,
+        cas: casToCpp(cas) ?? zeroCas,
         timeout,
         partition: 0,
         opaque: 0,

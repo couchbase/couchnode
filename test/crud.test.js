@@ -519,6 +519,49 @@ function genericTests(collFn) {
           )
         }, H.lib.CasMismatchError)
       })
+
+      it('should cas mismatch for a stale cas given as a number or bigint', async function () {
+        const testKey = H.genTestKey()
+        const first = await collFn().insert(testKey, { foo: 'bar' })
+        try {
+          await collFn().replace(testKey, { foo: 'baz' })
+
+          const stale = first.cas.toString()
+          for (const cas of [Number(stale), BigInt(stale)]) {
+            await H.throwsHelper(async () => {
+              await collFn().replace(testKey, { foo: 'bla' }, { cas })
+            }, H.lib.CasMismatchError)
+          }
+        } finally {
+          await collFn().remove(testKey)
+        }
+      })
+
+      it('should reject a malformed cas with InvalidArgument', async function () {
+        const testKey = H.genTestKey()
+        await collFn().insert(testKey, { foo: 'bar' })
+        try {
+          const malformed = [
+            'not-a-cas',
+            '0x1',
+            '-1',
+            ' 1',
+            '18446744073709551616',
+            1.5,
+            Buffer.alloc(4),
+          ]
+          for (const cas of malformed) {
+            await H.throwsHelper(async () => {
+              await collFn().replace(testKey, { foo: 'baz' }, { cas })
+            }, H.lib.InvalidArgumentError)
+          }
+
+          const res = await collFn().get(testKey)
+          assert.deepStrictEqual(res.value, { foo: 'bar' })
+        } finally {
+          await collFn().remove(testKey)
+        }
+      })
     })
 
     describe('#remove', function () {

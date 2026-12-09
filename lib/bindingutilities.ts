@@ -5,6 +5,7 @@ import {
 } from './analyticsindexmanager'
 import binding, {
   CppAnalyticsResponseAnalyticsStatus,
+  CppCasInput,
   CppAnalyticsScanConsistency,
   CppDesignDocumentNamespace,
   CppDiagEndpointState,
@@ -92,6 +93,43 @@ import {
   EventingFunctionProcessingStatus,
   EventingFunctionStatus,
 } from './eventingfunctionmanager'
+
+const MAX_CAS = BigInt('18446744073709551615')
+
+/**
+ * @internal
+ */
+export function casToCpp(cas: unknown): CppCasInput | undefined {
+  if (!cas) {
+    return undefined
+  }
+  if (Buffer.isBuffer(cas)) {
+    return casBufferToCpp(cas)
+  }
+  const raw = (cas as { raw?: unknown }).raw
+  if (Buffer.isBuffer(raw)) {
+    return casBufferToCpp(raw)
+  }
+  const value = String(cas)
+  if (!/^[0-9]+$/.test(value) || BigInt(value) > MAX_CAS) {
+    throw new errs.InvalidArgumentError(
+      new Error(`The CAS ${value} is not an unsigned 64 bit integer.`)
+    )
+  }
+  return value
+}
+
+/**
+ * @internal
+ */
+function casBufferToCpp(buf: Buffer): Buffer {
+  if (buf.length !== 8) {
+    throw new errs.InvalidArgumentError(
+      new Error(`A CAS buffer holds 8 bytes, not ${buf.length}.`)
+    )
+  }
+  return buf
+}
 
 /**
  * @internal
@@ -419,6 +457,15 @@ export function mutationStateToCpp(
   for (const bucketName in state._data) {
     for (const vbId in state._data[bucketName]) {
       const token = state._data[bucketName][vbId]
+      // The addon reads raw unchecked from a token it did not make.
+      if (
+        !(token instanceof binding.MutationToken) &&
+        !Object.prototype.hasOwnProperty.call(token, 'partition_uuid')
+      ) {
+        throw new errs.InvalidArgumentError(
+          new Error('The mutation token was not returned by the SDK.')
+        )
+      }
       tokens.push(token)
     }
   }

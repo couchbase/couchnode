@@ -1,6 +1,9 @@
 'use strict'
 
 const assert = require('assert')
+const binding = require('../lib/binding').default
+const { mutationStateToCpp } = require('../lib/bindingutilities')
+const { InvalidArgumentError } = require('../lib/errors')
 const { MutationState } = require('../lib/mutationstate')
 
 // Builds a fake mutation token shaped like the CppMutationToken that
@@ -61,5 +64,35 @@ describe('#mutationstate', function () {
     state.add(fakeToken({ partitionId: 1, seqno: 8, bucket: 'travel' }))
     assert.strictEqual(storedSeqno(state, 'beer', 1), 5)
     assert.strictEqual(storedSeqno(state, 'travel', 1), 8)
+  })
+
+  describe('mutationStateToCpp', function () {
+    const fields = {
+      partition_uuid: '1234',
+      sequence_number: '5',
+      partition_id: 7,
+      bucket_name: 'default',
+    }
+
+    it('passes a token the SDK made', function () {
+      const token = new binding.MutationToken(fields)
+      const state = new MutationState(token)
+      assert.deepStrictEqual(mutationStateToCpp(state).tokens, [token])
+    })
+
+    it('passes a token given as fields', function () {
+      const token = { ...fields, toString: () => '', toJSON: () => fields }
+      const state = new MutationState(token)
+      assert.deepStrictEqual(mutationStateToCpp(state).tokens, [token])
+    })
+
+    it('rejects any other token before it reaches the addon', function () {
+      const state = new MutationState({
+        toString: () => '',
+        toJSON: () => fields,
+        raw: Buffer.from([1]),
+      })
+      assert.throws(() => mutationStateToCpp(state), InvalidArgumentError)
+    })
   })
 })
