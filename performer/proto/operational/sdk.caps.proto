@@ -180,4 +180,8 @@ enum Caps {
   // The SDK supports Conversational Query (SDK-RFC 86).
   // This is everything under sdk.cluster.conversational_query, including SDK_CHAT_CURRENTLY_UNAVAILABLE_EXCEPTION.
   SDK_CONVERSATIONAL_QUERY = 53;
+
+  // The SDK does not perform any client-side validation of the number of specs in a LookupIn or MutateIn operation.
+  // It therefore supports having more than 16 specs, depending on the server's subdoc_multi_max_paths setting.
+  SDK_SUBDOC_INCREASED_MAX_PATHS = 55;
 }

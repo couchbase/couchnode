@@ -287,6 +287,7 @@ class Performer {
     sdkCaps.push(SdkCapsPb.SDK_COUCHBASE2_OBSERVABILITY);
     sdkCaps.push(SdkCapsPb.SDK_SEARCH_CUSTOM_SCRIPT_QUERIES);
     sdkCaps.push(SdkCapsPb.SDK_CONVERSATIONAL_QUERY);
+    sdkCaps.push(SdkCapsPb.SDK_SUBDOC_INCREASED_MAX_PATHS);
     returnResult.setSdkImplementationCapsList(sdkCaps);
     const performerCaps = [
       PerformerCapsPb.KV_SUPPORT_1,
