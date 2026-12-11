@@ -236,5 +236,19 @@ describe('#ConnSpec', () => {
       )
       expect(creds).toEqual({ username: 'user', password: 'password' })
     })
+
+    it('should use the connstr mechanisms when the authenticator list is empty', () => {
+      const auth = new PasswordAuthenticator('user', 'password')
+      auth.allowed_sasl_mechanisms = []
+      const creds = credentialsFor(auth, ['PLAIN'])
+      expect(creds?.allowed_sasl_mechanisms).toEqual(['PLAIN'])
+    })
+
+    it('should leave mechanisms unset when every list is empty', () => {
+      const auth = new PasswordAuthenticator('user', 'password')
+      auth.allowed_sasl_mechanisms = []
+      const creds = credentialsFor(auth, [])
+      expect(creds).toEqual({ username: 'user', password: 'password' })
+    })
   })
 })
