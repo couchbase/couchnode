@@ -253,5 +253,19 @@ describe('#ConnSpec', function () {
       )
       assert.deepEqual(creds, { username: 'user', password: 'password' })
     })
+
+    it('should use the connstr mechanisms when the authenticator list is empty', function () {
+      const auth = new H.lib.PasswordAuthenticator('user', 'password')
+      auth.allowed_sasl_mechanisms = []
+      const creds = credentialsFor(auth, ['PLAIN'])
+      assert.deepEqual(creds.allowed_sasl_mechanisms, ['PLAIN'])
+    })
+
+    it('should leave mechanisms unset when every list is empty', function () {
+      const auth = new H.lib.PasswordAuthenticator('user', 'password')
+      auth.allowed_sasl_mechanisms = []
+      const creds = credentialsFor(auth, [])
+      assert.deepEqual(creds, { username: 'user', password: 'password' })
+    })
   })
 })

@@ -1081,9 +1081,11 @@ export class Cluster {
         authOpts.username = passAuth.username
         authOpts.password = passAuth.password
 
-        // Authenticator mechanisms override the connstr's.
-        const mechanisms = passAuth.allowed_sasl_mechanisms ?? saslMechanisms
-        if (mechanisms) {
+        // Authenticator mechanisms override the connstr's; empty means unset.
+        const mechanisms = passAuth.allowed_sasl_mechanisms?.length
+          ? passAuth.allowed_sasl_mechanisms
+          : saslMechanisms
+        if (mechanisms?.length) {
           authOpts.allowed_sasl_mechanisms = mechanisms
         }
       }
