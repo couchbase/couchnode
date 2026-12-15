@@ -62,6 +62,9 @@
     "vitest": "^4.1.12",
     "why-is-node-running": "^3.2.2"
   },
+  "overrides": {
+    "tar": "^8.1.8"
+  },
   "repository": {
     "type": "git",
     "url": "http://github.com/couchbase/couchnode.git"
